@@ -1,0 +1,108 @@
+import { NextResponse } from "next/server";
+import { requireStaff } from "@/lib/auth";
+import { toSiteContent, plainText, slugify, type ArticleRow, type ContentNode } from "@/lib/articles";
+import { redirectTo } from "@/lib/redirect";
+import { supabaseAdmin } from "@/lib/supabase-server";
+
+const STATUSES = ["draft", "review", "scheduled", "published", "archived"] as const;
+
+/** نفس منطق الإدخال: نقبل مستند المحرر `{ type: "doc", content: [...] }` أو مصفوفة عقد. */
+function parseContent(raw: unknown, fallback: ContentNode[]): ContentNode[] {
+  const toNodes = (value: unknown): ContentNode[] => {
+    if (Array.isArray(value)) return value as ContentNode[];
+    if (value && typeof value === "object") {
+      const doc = value as { type?: string; content?: unknown };
+      if (doc.type === "doc" && Array.isArray(doc.content)) return doc.content as ContentNode[];
+    }
+    return fallback;
+  };
+  if (typeof raw === "string" && raw.trim()) {
+    try {
+      return toNodes(JSON.parse(raw));
+    } catch {
+      return fallback;
+    }
+  }
+  return toNodes(raw);
+}
+
+export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const staff = await requireStaff();
+  const { id } = await params;
+
+  const admin = supabaseAdmin();
+  const { data: article } = await admin.from("articles").select("id, slug, author_id, status, published_at").eq("id", id).maybeSingle();
+  if (!article) return NextResponse.json({ error: "المقال غير موجود" }, { status: 404 });
+
+  const row = article as Pick<ArticleRow, "id" | "slug" | "author_id" | "status" | "published_at">;
+  const isOwner = row.author_id === staff.user.id;
+  const canEditAny = staff.permissions["articles.edit"];
+  if (!canEditAny && !(isOwner && staff.permissions["articles.create"])) {
+    return NextResponse.json({ error: "غير مصرح بتعديل المقال" }, { status: 403 });
+  }
+
+  const form = await request.formData();
+  const title = String(form.get("title") ?? "").trim();
+  const categoryId = String(form.get("categoryId") ?? "").trim();
+  const statusInput = String(form.get("status") ?? row.status);
+  const status = (STATUSES as readonly string[]).includes(statusInput) ? statusInput : row.status;
+  const isBreaking = form.get("isBreaking") === "on";
+  const breakingExpiresAt = String(form.get("breakingExpiresAt") ?? "").trim();
+  const scheduledAt = String(form.get("scheduledAt") ?? "").trim();
+  const coverImageUrl = String(form.get("coverImageUrl") ?? "").trim();
+  const coverImageAlt = String(form.get("coverImageAlt") ?? "").trim();
+  const excerptInput = String(form.get("excerpt") ?? "").trim();
+
+  if (!title) return NextResponse.json({ error: "العنوان مطلوب" }, { status: 400 });
+  if (!categoryId) return NextResponse.json({ error: "اختر القسم" }, { status: 400 });
+
+  if (status === "published" && !staff.permissions["articles.publish"]) {
+    return NextResponse.json({ error: "ليس لديك صلاحية النشر (articles.publish)" }, { status: 403 });
+  }
+  if (isBreaking && !staff.permissions["articles.publish"]) {
+    return NextResponse.json({ error: "ليس لديك صلاحية تعيين خبر عاجل" }, { status: 403 });
+  }
+
+  const { data: currentFull } = await admin.from("articles").select("content").eq("id", id).maybeSingle();
+  const fallbackContent = (currentFull?.content ?? []) as ContentNode[];
+  const content = parseContent(form.get("content"), fallbackContent);
+
+  const slugInput = String(form.get("slug") ?? "").trim();
+  const slug = slugInput ? slugify(slugInput) || row.slug : row.slug;
+  const excerpt = excerptInput || plainText(content).slice(0, 180);
+  const siteContent = toSiteContent(content);
+
+  // جدولة / نشر: لو وقت الجدولة عدى، ننشره فوراً؛ ولو خرج من الجدولة نمسح الموعد.
+  const scheduledIso = scheduledAt ? new Date(scheduledAt).toISOString() : null;
+  let publishedAt: string | null = row.published_at;
+  if (status === "published") {
+    publishedAt = row.published_at ?? new Date().toISOString();
+  } else if (status === "scheduled" && scheduledIso && new Date(scheduledIso).getTime() <= Date.now()) {
+    publishedAt = scheduledIso;
+  }
+
+  const { error } = await admin
+    .from("articles")
+    .update({
+      title,
+      slug,
+      content: siteContent,
+      category_id: categoryId,
+      status,
+      is_breaking: isBreaking,
+      breaking_expires_at: isBreaking && breakingExpiresAt ? new Date(breakingExpiresAt).toISOString() : null,
+      scheduled_at: status === "scheduled" ? scheduledIso : null,
+      published_at: publishedAt,
+      cover_image_url: coverImageUrl || null,
+      cover_image_alt: coverImageAlt || title,
+      excerpt,
+    })
+    .eq("id", id);
+
+  if (error) {
+    const message = error.code === "23505" ? "الرابط (slug) مستخدم بالفعل — غيّره" : error.message;
+    return NextResponse.json({ error: message }, { status: 400 });
+  }
+
+  return redirectTo(request, `/articles/edit/${id}?saved=1`);
+}

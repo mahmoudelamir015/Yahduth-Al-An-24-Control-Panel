@@ -1,0 +1,27 @@
+import { NextResponse } from "next/server";
+import { requireStaff } from "@/lib/auth";
+import { redirectTo } from "@/lib/redirect";
+import { supabaseAdmin } from "@/lib/supabase-server";
+
+const defaults = { header_bg: "#ffffff", primary: "#fb133a", breaking_bg: "#fdfbf7", show_author_card: true };
+const isHexColor = (value: string) => /^#[0-9a-f]{6}$/i.test(value);
+
+export async function POST(request: Request) {
+  const staff = await requireStaff();
+  if (!staff.permissions["settings.manage"]) return NextResponse.json({ error: "غير مصرح" }, { status: 403 });
+
+  const form = await request.formData();
+  const color = (name: string, fallback: string) => {
+    const value = String(form.get(name) ?? "").trim();
+    return isHexColor(value) ? value : fallback;
+  };
+  const appearance = {
+    header_bg: color("headerBg", defaults.header_bg),
+    primary: color("primary", defaults.primary),
+    breaking_bg: color("breakingBg", defaults.breaking_bg),
+    show_author_card: form.get("showAuthorCard") === "on",
+  };
+  const { error } = await supabaseAdmin().from("site_settings").upsert({ id: true, appearance, updated_at: new Date().toISOString() });
+  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  return redirectTo(request, "/settings/appearance?saved=1");
+}

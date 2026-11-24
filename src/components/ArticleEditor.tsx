@@ -1,0 +1,250 @@
+"use client";
+
+import { EditorContent, useEditor, type Editor } from "@tiptap/react";
+import { Node, mergeAttributes } from "@tiptap/core";
+import StarterKit from "@tiptap/starter-kit";
+import LinkExtension from "@tiptap/extension-link";
+import Image from "@tiptap/extension-image";
+import Placeholder from "@tiptap/extension-placeholder";
+import { Bold, Italic, Heading2, Heading3, List, ListOrdered, Quote, Link2, Undo2, Redo2, ImagePlus, Video, Loader2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+
+export interface UploadedMedia {
+  url: string;
+  publicId: string | null;
+  resourceType: "image" | "video";
+}
+
+interface Props {
+  /** الحالة الأولية للمحرر (JSON من قاعدة البيانات). */
+  initialContent?: unknown;
+  onChange: (content: unknown) => void;
+  /** معرف المقال لربط الوسائط — اختياري قبل أول حفظ. */
+  articleId?: string;
+  onMediaUploaded?: (media: UploadedMedia & { mediaId?: string }) => void;
+  onUploadError?: (message: string) => void;
+  canUpload: boolean;
+}
+
+const toolbarButton = "flex h-9 w-9 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 disabled:opacity-40";
+const toolbarActive = "bg-red-50 text-red-700 hover:bg-red-50";
+
+/** عقدة فيديو بسيطة: <video src controls> — والموقع بيقرأ attrs.url أو attrs.src. */
+const VideoNode = Node.create({
+  name: "video",
+  group: "block",
+  atom: true,
+  draggable: true,
+  addAttributes() {
+    return {
+      src: {
+        default: null,
+        parseHTML: (element) => element.getAttribute("src"),
+      },
+      url: {
+        default: null,
+      },
+      title: {
+        default: null,
+        parseHTML: (element) => element.getAttribute("title"),
+      },
+    };
+  },
+  parseHTML() {
+    return [{ tag: "video[src]" }];
+  },
+  renderHTML({ HTMLAttributes }) {
+    const src = (HTMLAttributes.src || HTMLAttributes.url) as string | null;
+    return [
+      "video",
+      mergeAttributes(
+        { controls: "true", class: "rounded-xl", src },
+        { title: HTMLAttributes.title },
+      ),
+    ];
+  },
+});
+
+async function uploadToCloudinary(file: File, resourceType: "image" | "video", articleId?: string) {
+  const signResponse = await fetch("/api/cloudinary/sign", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ resourceType }),
+  });
+  const sign = await signResponse.json();
+  if (!signResponse.ok) throw new Error(sign.error || "تعذر توقيع الرفع");
+
+  const form = new FormData();
+  form.append("file", file);
+  form.append("api_key", sign.apiKey);
+  form.append("timestamp", String(sign.timestamp));
+  form.append("folder", sign.folder);
+  form.append("signature", sign.signature);
+
+  const uploadResponse = await fetch(sign.uploadUrl, { method: "POST", body: form });
+  const result = await uploadResponse.json();
+  if (!uploadResponse.ok) throw new Error(result?.error?.message || "تعذر رفع الملف إلى Cloudinary");
+
+  const registerResponse = await fetch("/api/media/register", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      url: result.secure_url,
+      publicId: result.public_id,
+      resourceType: result.resource_type === "video" || resourceType === "video" ? "video" : "image",
+      format: result.format,
+      width: result.width,
+      height: result.height,
+      duration: result.duration,
+      sizeBytes: result.bytes,
+      altText: file.name,
+      articleId,
+    }),
+  });
+  const registered = await registerResponse.json();
+  if (!registerResponse.ok) throw new Error(registered.error || "تعذر حفظ الوسيط");
+
+  return {
+    url: result.secure_url as string,
+    publicId: result.public_id as string,
+    resourceType,
+    mediaId: registered.media?.id as string | undefined,
+  };
+}
+
+function ToolbarButton({ onClick, active, disabled, label, children }: { onClick: () => void; active?: boolean; disabled?: boolean; label: string; children: React.ReactNode }) {
+  return (
+    <button type="button" title={label} aria-label={label} onClick={onClick} disabled={disabled} className={`${toolbarButton} ${active ? toolbarActive : ""}`}>
+      {children}
+    </button>
+  );
+}
+
+function Toolbar({ editor, canUpload, onPick, busy }: { editor: Editor; canUpload: boolean; onPick: (type: "image" | "video") => void; busy: boolean }) {
+  function setLink() {
+    const previous = editor.getAttributes("link").href as string | undefined;
+    const url = window.prompt("رابط:", previous ?? "https://");
+    if (url === null) return;
+    if (url === "") {
+      editor.chain().focus().extendMarkRange("link").unsetLink().run();
+      return;
+    }
+    editor.chain().focus().extendMarkRange("link").setLink({ href: url }).run();
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-1 border-b border-slate-200 bg-slate-50 p-2">
+      <ToolbarButton label="عريض" onClick={() => editor.chain().focus().toggleBold().run()} active={editor.isActive("bold")}><Bold size={17} /></ToolbarButton>
+      <ToolbarButton label="مائل" onClick={() => editor.chain().focus().toggleItalic().run()} active={editor.isActive("italic")}><Italic size={17} /></ToolbarButton>
+      <span className="mx-1 h-6 w-px bg-slate-200" />
+      <ToolbarButton label="عنوان رئيسي" onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()} active={editor.isActive("heading", { level: 2 })}><Heading2 size={17} /></ToolbarButton>
+      <ToolbarButton label="عنوان فرعي" onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()} active={editor.isActive("heading", { level: 3 })}><Heading3 size={17} /></ToolbarButton>
+      <span className="mx-1 h-6 w-px bg-slate-200" />
+      <ToolbarButton label="قائمة نقطية" onClick={() => editor.chain().focus().toggleBulletList().run()} active={editor.isActive("bulletList")}><List size={17} /></ToolbarButton>
+      <ToolbarButton label="قائمة مرقمة" onClick={() => editor.chain().focus().toggleOrderedList().run()} active={editor.isActive("orderedList")}><ListOrdered size={17} /></ToolbarButton>
+      <ToolbarButton label="اقتباس" onClick={() => editor.chain().focus().toggleBlockquote().run()} active={editor.isActive("blockquote")}><Quote size={17} /></ToolbarButton>
+      <ToolbarButton label="رابط" onClick={setLink} active={editor.isActive("link")}><Link2 size={17} /></ToolbarButton>
+      <span className="mx-1 h-6 w-px bg-slate-200" />
+      <ToolbarButton label="تراجع" onClick={() => editor.chain().focus().undo().run()} disabled={!editor.can().undo()}><Undo2 size={17} /></ToolbarButton>
+      <ToolbarButton label="إعادة" onClick={() => editor.chain().focus().redo().run()} disabled={!editor.can().redo()}><Redo2 size={17} /></ToolbarButton>
+      <span className="mr-auto flex items-center gap-1">
+        <ToolbarButton label="رفع صورة" onClick={() => onPick("image")} disabled={!canUpload || busy}>
+          {busy ? <Loader2 size={17} className="animate-spin" /> : <ImagePlus size={17} />}
+        </ToolbarButton>
+        <ToolbarButton label="رفع فيديو" onClick={() => onPick("video")} disabled={!canUpload || busy}>
+          {busy ? <Loader2 size={17} className="animate-spin" /> : <Video size={17} />}
+        </ToolbarButton>
+      </span>
+    </div>
+  );
+}
+
+export function ArticleEditor({ initialContent, onChange, articleId, onMediaUploaded, onUploadError, canUpload }: Props) {
+  const fileRef = useRef<HTMLInputElement>(null);
+  const pickTypeRef = useRef<"image" | "video">("image");
+  const [busy, setBusy] = useState(false);
+  const [ready, setReady] = useState(false);
+
+  const editor = useEditor({
+    immediatelyRender: false,
+    extensions: [
+      StarterKit.configure({ link: false }),
+      LinkExtension.configure({ openOnClick: false, autolink: true, HTMLAttributes: { rel: "noopener noreferrer", target: "_blank" } }),
+      Image.configure({ inline: false, allowBase64: false }),
+      VideoNode,
+      Placeholder.configure({ placeholder: "ابدأ كتابة المقال هنا…" }),
+    ],
+    content: (initialContent as object) ?? {
+      type: "doc",
+      content: [{ type: "paragraph" }],
+    },
+    editorProps: { attributes: { dir: "rtl", class: "prose-editor min-h-[420px] px-5 py-4 focus:outline-none" } },
+    onUpdate: ({ editor: instance }) => onChange(instance.getJSON()),
+  });
+
+  useEffect(() => {
+    if (editor) setReady(true);
+  }, [editor]);
+
+  /**
+   * مزامنة المحتوى الأولي. setContent(emitUpdate:false) مش بيطلق onUpdate،
+   * فالمقال الجديد كان يتبعت فاضي لو المستخدم كتب قبل ما المحرر يخلص التحميل.
+   * في المقابل بنعلّم الأب بالمحتوى الحالي بعد كل مزامنة (بما في ذلك إن المستخدم
+   * عدّل حاجة) عشان الحالة عند الأب متبقاش undefined أبداً.
+   */
+  useEffect(() => {
+    if (!editor) return;
+    const next = initialContent ?? { type: "doc", content: [{ type: "paragraph" }] };
+    const current = JSON.stringify(editor.getJSON());
+    if (current !== JSON.stringify(next)) {
+      editor.commands.setContent(next as object, { emitUpdate: false });
+    }
+    onChange(editor.getJSON());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editor, initialContent]);
+
+  async function handleFile(file: File) {
+    const type = pickTypeRef.current;
+    setBusy(true);
+    try {
+      const media = await uploadToCloudinary(file, type, articleId);
+      onMediaUploaded?.(media);
+      if (type === "image") {
+        editor?.chain().focus().setImage({ src: media.url, alt: file.name }).run();
+      } else {
+        const node = { type: "video", attrs: { url: media.url, src: media.url, title: file.name } };
+        editor?.chain().focus().insertContent(node).run();
+      }
+    } catch (error) {
+      onUploadError?.(error instanceof Error ? error.message : "تعذر رفع الملف");
+    } finally {
+      setBusy(false);
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  }
+
+  return (
+    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+      {editor && <Toolbar editor={editor} canUpload={canUpload} busy={busy} onPick={(type) => { pickTypeRef.current = type; fileRef.current?.click(); }} />}
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/*,video/*"
+        className="hidden"
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          if (file) void handleFile(file);
+        }}
+      />
+      <EditorContent editor={editor} />
+      <p className="border-t border-slate-100 px-4 py-2 text-xs text-slate-500">
+        {!ready
+          ? "جارٍ تحميل المحرر…"
+          : articleId
+            ? "الوسائط المرفوعة تُربط بالمقال تلقائياً."
+            : "الوسائط هتتربط بالمقال بعد أول حفظ."} رفع الوسائط{" "}
+        {canUpload ? "متاح" : "غير متاح (تحتاج media.upload)"}.
+      </p>
+    </div>
+  );
+}

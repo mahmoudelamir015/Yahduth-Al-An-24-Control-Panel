@@ -1,0 +1,88 @@
+@import "tailwindcss";
+
+:root {
+  --background: #ffffff;
+  --foreground: #171717;
+  color-scheme: light;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+/* ===== محرر المقالات (Tiptap) ===== */
+.prose-editor {
+  line-height: 1.9;
+}
+.prose-editor:focus {
+  outline: none;
+}
+.prose-editor p {
+  margin: 0 0 0.9rem;
+}
+.prose-editor h2 {
+  margin: 1.4rem 0 0.6rem;
+  font-size: 1.4rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+.prose-editor h3 {
+  margin: 1.1rem 0 0.5rem;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+.prose-editor ul {
+  margin: 0.6rem 0 0.9rem;
+  padding-inline-start: 1.5rem;
+  list-style: disc;
+}
+.prose-editor ol {
+  margin: 0.6rem 0 0.9rem;
+  padding-inline-start: 1.5rem;
+  list-style: decimal;
+}
+.prose-editor li {
+  margin: 0.25rem 0;
+}
+.prose-editor blockquote {
+  margin: 1rem 0;
+  border-inline-start: 3px solid #b91c1c;
+  background: #fdfbf7;
+  padding: 0.6rem 1rem;
+  color: #334155;
+}
+.prose-editor a {
+  color: #b91c1c;
+  text-decoration: underline;
+}
+.prose-editor img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 0.75rem;
+  margin: 1rem 0;
+}
+.prose-editor video {
+  max-width: 100%;
+  border-radius: 0.75rem;
+  margin: 1rem 0;
+}
+.prose-editor p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: right;
+  color: #94a3b8;
+  pointer-events: none;
+  height: 0;
+}
