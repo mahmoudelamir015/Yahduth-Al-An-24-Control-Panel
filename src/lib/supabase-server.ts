@@ -1,25 +1,25 @@
 import { createServerClient } from "@supabase/ssr";
 import { createClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
+import { supabaseEnv } from "./supabase-config";
 
+/**
+ * عميل السيرفر (كوكيز الجلسة) — يستخدم نفس الـ URL/المفتاح المنضّفين
+ * من supabase-config حتى لا يتكرر خطأ المسافة/اسم المشروع في كل مكان.
+ */
 export async function supabaseServer() {
   const cookieStore = await cookies();
-  return createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll: () => cookieStore.getAll(),
-        setAll: () => {},
-      },
+  return createServerClient(supabaseEnv.url, supabaseEnv.anonKey, {
+    cookies: {
+      getAll: () => cookieStore.getAll(),
+      setAll: () => { },
     },
-  );
+  });
 }
 
+/** عميل إداري (service_role) — للسيرفر فقط، ممنوع استخدامه في المتصفح. */
 export function supabaseAdmin() {
-  return createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!,
-    { auth: { persistSession: false, autoRefreshToken: false } },
-  );
+  return createClient(supabaseEnv.url, supabaseEnv.serviceRoleKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
 }

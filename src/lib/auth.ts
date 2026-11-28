@@ -1,5 +1,33 @@
 import { redirect } from "next/navigation";
+import { networkErrorCode } from "./supabase-config";
 import { supabaseServer } from "./supabase-server";
+
+/** الصلاحيات التي نتحقق منها لكل دخول (تُقرأ من دالة has_permission). */
+const PERMISSION_SLUGS = [
+  "articles.create",
+  "articles.edit",
+  "articles.publish",
+  "articles.delete",
+  "categories.manage",
+  "pages.manage",
+  "messages.manage",
+  "media.upload",
+  "media.delete",
+  "analytics.view",
+  "comments.moderate",
+  "users.manage",
+  "roles.manage",
+  "newsletter.view",
+  "audit.view",
+  "settings.manage",
+] as const;
+
+export interface AuthDiagnostics {
+  sessionOk: boolean;
+  profileStatus: string | null;
+  roleLinked: boolean;
+  runtimeError: string | null;
+}
 
 export async function getCurrentStaff() {
   const supabase = await supabaseServer();
@@ -14,31 +42,9 @@ export async function getCurrentStaff() {
 
   if (!profile || profile.status !== "active" || !profile.role_id) return null;
 
-  const permissionSlugs = [
-    "articles.create",
-    "articles.edit",
-    "articles.publish",
-    "articles.delete",
-    "categories.manage",
-    "comments.moderate",
-    "users.manage",
-    "roles.manage",
-    "newsletter.view",
-    "audit.view",
-    "media.upload",
-    "settings.manage",
-    "pages.manage",
-    "messages.manage",
-    "media.delete",
-    "analytics.view",
-  ];
-
   const permissions: Record<string, boolean> = {};
-  for (const slug of permissionSlugs) {
-    const { data } = await supabase.rpc("has_permission", {
-      p_user_id: user.id,
-      p_permission_slug: slug,
-    });
+  for (const slug of PERMISSION_SLUGS) {
+    const { data } = await supabase.rpc("has_permission", { p_user_id: user.id, p_permission_slug: slug });
     permissions[slug] = data === true;
   }
 
@@ -48,7 +54,7 @@ export async function getCurrentStaff() {
     user,
     profile,
     permissions,
-    /** الدور الحالي بصيغة { name, slug } (مفيد للتحقق من السوبر أدمن). */
+    /** الدور الحالي بصيغة { name, slug }. */
     role,
     isSuperAdmin: role?.slug === "super_admin",
   };
@@ -56,6 +62,34 @@ export async function getCurrentStaff() {
 
 export async function requireStaff() {
   const staff = await getCurrentStaff();
-  if (!staff) redirect("/login");
+  if (!staff) redirect("/login?error=auth&detail=session_or_profile");
   return staff;
+}
+
+/**
+ * تشخيص لصفحة الدخول: يوضح بالظبط أي خطوة فشلت (جلسة/ملف شخصي/دور/شبكة).
+ * لا يعرض أي بيانات حساسة.
+ */
+export async function diagnoseAuth(): Promise<AuthDiagnostics> {
+  try {
+    const supabase = await supabaseServer();
+    const { data: { user }, error } = await supabase.auth.getUser();
+    if (error) return { sessionOk: false, profileStatus: null, roleLinked: false, runtimeError: error.message };
+    if (!user) return { sessionOk: false, profileStatus: null, roleLinked: false, runtimeError: null };
+
+    const { data: profile, error: profileError } = await supabase
+      .from("profiles")
+      .select("status, role_id")
+      .eq("id", user.id)
+      .maybeSingle();
+
+    return {
+      sessionOk: true,
+      profileStatus: profile ? String(profile.status) : null,
+      roleLinked: Boolean(profile?.role_id),
+      runtimeError: profileError ? profileError.message : null,
+    };
+  } catch (thrown) {
+    return { sessionOk: false, profileStatus: null, roleLinked: false, runtimeError: networkErrorCode(thrown) ?? "unknown" };
+  }
 }
