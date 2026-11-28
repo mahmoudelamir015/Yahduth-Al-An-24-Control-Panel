@@ -5,7 +5,7 @@ import { supabaseAdmin } from "@/lib/supabase-server";
 
 export async function POST(request: Request) {
   const staff = await requireStaff();
-  if (!staff.permissions["settings.manage"]) {
+  if (!staff.permissions["messages.manage"]) {
     return NextResponse.json({ error: "غير مصرح" }, { status: 403 });
   }
 

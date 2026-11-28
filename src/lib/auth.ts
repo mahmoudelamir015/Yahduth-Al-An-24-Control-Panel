@@ -27,6 +27,10 @@ export async function getCurrentStaff() {
     "audit.view",
     "media.upload",
     "settings.manage",
+    "pages.manage",
+    "messages.manage",
+    "media.delete",
+    "analytics.view",
   ];
 
   const permissions: Record<string, boolean> = {};

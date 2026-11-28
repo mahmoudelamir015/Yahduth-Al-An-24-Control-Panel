@@ -27,8 +27,8 @@ export function AdminShell({ fullName, avatarUrl, roleName, permissions, childre
       show: permissions["articles.create"] || permissions["articles.edit"] || permissions["articles.publish"],
     },
     { href: "/users", label: "الموظفون", icon: Users, show: permissions["users.manage"] },
-    { href: "/pages", label: "إدارة الصفحات", icon: FileText, show: permissions["settings.manage"] },
-    { href: "/messages", label: "رسائل اتصل بنا", icon: Mail, show: permissions["settings.manage"] },
+    { href: "/pages", label: "إدارة الصفحات", icon: FileText, show: permissions["pages.manage"] },
+    { href: "/messages", label: "رسائل اتصل بنا", icon: Mail, show: permissions["messages.manage"] },
     { href: "/settings", label: "الإعدادات", icon: Settings, show: permissions["settings.manage"] },
     { href: "/settings/appearance", label: "المظهر والألوان", icon: Palette, show: permissions["settings.manage"] },
   ];

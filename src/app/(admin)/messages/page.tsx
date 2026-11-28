@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { AdminBreadcrumbs } from "@/components/AdminBreadcrumbs";
 import { requireStaff } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase-server";
 
@@ -11,10 +12,10 @@ interface ContactMessage {
   created_at: string;
 }
 
-/** رسائل "اتصل بنا" — قراءة وحذف لصاحب settings.manage. */
+/** رسائل "اتصل بنا" — قراءة وحذف لصاحب messages.manage. */
 export default async function MessagesPage() {
   const staff = await requireStaff();
-  if (!staff.permissions["settings.manage"]) redirect("/dashboard");
+  if (!staff.permissions["messages.manage"]) redirect("/dashboard");
 
   const admin = supabaseAdmin();
   const { data, error } = await admin
@@ -27,6 +28,7 @@ export default async function MessagesPage() {
 
   return (
     <section className="space-y-5">
+      <AdminBreadcrumbs />
       <div>
         <h1 className="text-2xl font-bold text-slate-900">رسائل اتصل بنا</h1>
         <p className="mt-1 text-sm text-slate-500">{messages.length} رسالة — أحدث 200 رسالة.</p>

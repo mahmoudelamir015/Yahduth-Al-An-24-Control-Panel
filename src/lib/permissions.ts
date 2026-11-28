@@ -30,7 +30,10 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     label: "المحتوى",
     items: [
       { slug: "categories.manage", label: "إدارة الأقسام" },
+      { slug: "pages.manage", label: "إدارة الصفحات الثابتة" },
+      { slug: "messages.manage", label: "إدارة رسائل اتصل بنا" },
       { slug: "media.upload", label: "رفع الوسائط" },
+      { slug: "media.delete", label: "حذف الوسائط من Cloudinary" },
       { slug: "comments.moderate", label: "مراجعة التعليقات" },
       { slug: "newsletter.view", label: "عرض مشتركي النشرة" },
     ],
@@ -40,7 +43,8 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     items: [
       { slug: "users.manage", label: "إدارة المستخدمين" },
       { slug: "roles.manage", label: "إدارة الأدوار" },
-      { slug: "settings.manage", label: "إعدادات الموقع والصفحات" },
+      { slug: "analytics.view", label: "عرض لوحة الإحصائيات" },
+      { slug: "settings.manage", label: "إعدادات الموقع" },
       { slug: "audit.view", label: "سجل التدقيق والمشاهدات" },
     ],
   },

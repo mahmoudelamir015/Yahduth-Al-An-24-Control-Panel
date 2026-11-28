@@ -19,7 +19,7 @@ interface PageRow {
 /** محرر الصفحات: صفحة واحدة بسيطة (HTML + JS خفيف) للتبديل والتعديل والحفظ. */
 export async function GET(request: Request) {
   const staff = await requireStaff();
-  if (!staff.permissions["settings.manage"]) {
+  if (!staff.permissions["pages.manage"]) {
     return redirectTo(request, "/dashboard");
   }
 
@@ -58,7 +58,7 @@ export async function GET(request: Request) {
 /** حفظ تعديل صفحة (العنوان، المحتوى، الإظهار/الإخفاء). */
 export async function POST(request: Request) {
   const staff = await requireStaff();
-  if (!staff.permissions["settings.manage"]) {
+  if (!staff.permissions["pages.manage"]) {
     return NextResponse.json({ error: "غير مصرح" }, { status: 403 });
   }
 

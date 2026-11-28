@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { AdminBreadcrumbs } from "@/components/AdminBreadcrumbs";
 import { PermissionPicker } from "@/components/PermissionPicker";
 import { requireStaff } from "@/lib/auth";
 import { PERMISSION_GROUPS, ROLE_LABELS, roleLabel } from "@/lib/permissions";
@@ -48,6 +49,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
 
   return (
     <section className="space-y-6">
+      <AdminBreadcrumbs />
       {editing ? (
         <div className="rounded-xl border border-slate-200 bg-white p-6">
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
@@ -80,7 +82,15 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
         </div>
       ) : (
         <div className="max-w-3xl rounded-xl border border-slate-200 bg-white p-6">
-          <h1 className="mb-6 text-2xl font-bold text-slate-900">إضافة موظف</h1>
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h1 className="text-2xl font-bold text-slate-900">إضافة موظف</h1>
+              <p className="mt-1 text-sm text-slate-500">اختيار الدور بيحدّد الصلاحيات الافتراضية، وتقدر تعدّل أي صلاحية من المربعات.</p>
+            </div>
+            <Link href="/users" className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-600 hover:bg-slate-50">
+              رجوع لإدارة الموظفين
+            </Link>
+          </div>
           <form action="/api/users/create" method="post" className="grid gap-5">
             <div>
               <label htmlFor="fullName" className="mb-2 block text-sm font-medium text-slate-700">الاسم الكامل</label>

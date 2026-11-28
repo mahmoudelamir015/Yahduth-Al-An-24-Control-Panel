@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
+import { AdminBreadcrumbs } from "@/components/AdminBreadcrumbs";
 import { requireStaff } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase-server";
 
@@ -17,6 +18,7 @@ export default async function SettingsPage() {
 
   return (
     <section className="max-w-3xl space-y-6">
+      <AdminBreadcrumbs />
       <h1 className="text-2xl font-bold text-slate-900">إعدادات الموقع</h1>
 
       <Link href="/settings/appearance" className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-5 transition-colors hover:border-red-200 hover:bg-red-50">

@@ -1,12 +1,13 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { AdminBreadcrumbs } from "@/components/AdminBreadcrumbs";
 import { requireStaff } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase-server";
 
 /** مسار محرر الصفحات (API) — يُستخدم في روابط لوحة التحكم. */
 const PAGES_EDITOR_ROUTE = "/api/pages/update";
 
-/** قائمة كل الصفحات (المخفية والظاهرة) لصاحب settings.manage. */
+/** قائمة كل الصفحات (المخفية والظاهرة) لصاحب pages.manage. */
 async function listPages() {
   const admin = supabaseAdmin();
   return admin
@@ -18,11 +19,11 @@ async function listPages() {
 export default async function PagesPage() {
   const staff = await requireStaff();
 
-  if (!staff.permissions["settings.manage"]) {
+  if (!staff.permissions["pages.manage"]) {
     return (
       <section className="rounded-xl border border-slate-200 bg-white p-6">
         <h1 className="text-2xl font-bold text-slate-900">إدارة الصفحات</h1>
-        <p className="mt-2 text-slate-500">ليس لديك صلاحية settings.manage المطلوبة لإدارة الصفحات.</p>
+        <p className="mt-2 text-slate-500">ليس لديك صلاحية pages.manage المطلوبة لإدارة الصفحات.</p>
       </section>
     );
   }
@@ -59,6 +60,7 @@ export default async function PagesPage() {
 
   return (
     <section className="space-y-5">
+      <AdminBreadcrumbs />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">إدارة الصفحات</h1>

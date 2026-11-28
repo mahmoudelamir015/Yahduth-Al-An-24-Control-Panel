@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { AdminBreadcrumbs } from "@/components/AdminBreadcrumbs";
 import { ArticleForm } from "@/components/ArticleForm";
 import { requireStaff } from "@/lib/auth";
 import { getArticle, listCategories } from "@/lib/articles";
@@ -38,6 +39,7 @@ export default async function EditArticlePage({
 
   return (
     <section className="space-y-5">
+      <AdminBreadcrumbs />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">تعديل المقال</h1>
