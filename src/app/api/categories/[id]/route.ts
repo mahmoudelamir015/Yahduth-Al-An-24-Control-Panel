@@ -52,9 +52,6 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
     return NextResponse.json({ ok: true, hardDeleted: true });
   }
 
-  const { data: countRow } = await admin.from("articles").select("id", { count: "exact", head: true }).eq("category_id", id);
-  const count = countRow ? 0 : 0;
-
   const { data: rpcResult, error: rpcError } = await admin.rpc("soft_delete_category", { p_category_id: id, p_actor_id: staff.user.id });
   if (rpcError) return NextResponse.json({ error: rpcError.message }, { status: 400 });
 

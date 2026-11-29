@@ -10,7 +10,6 @@ interface Props {
   slug: string;
   status: string;
   siteUrl: string;
-  canEdit: boolean;
   canArchive: boolean;
   canDelete: boolean;
 }
@@ -19,7 +18,7 @@ interface Props {
  * أزرار إجراءات الصف في قائمة المقالات.
  * مكوّن عميل صغير ومستقل (بيكبّر الـ JS بحاجة صغيرة جداً) وباقي الصفحة Server Component.
  */
-export function ArticleRowActions({ articleId, slug, status, siteUrl, canEdit, canArchive, canDelete }: Props) {
+export function ArticleRowActions({ articleId, slug, status, siteUrl, canArchive, canDelete }: Props) {
   const router = useRouter();
   const [busy, setBusy] = useState<"archive" | "delete" | null>(null);
   const [confirming, setConfirming] = useState(false);
