@@ -80,7 +80,6 @@ export default async function ArticlesPage() {
                     slug={article.slug}
                     status={article.status}
                     siteUrl={siteUrl}
-                    canEdit={canEdit || article.author_id === staff.user.id}
                     canArchive={canArchive || article.author_id === staff.user.id}
                     canDelete={canDelete}
                   />
