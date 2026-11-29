@@ -9,6 +9,8 @@ const PERMISSION_SLUGS = [
   "articles.publish",
   "articles.delete",
   "categories.manage",
+  "archive.view",
+  "trash.view",
   "pages.manage",
   "messages.manage",
   "media.upload",

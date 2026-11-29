@@ -1,8 +1,9 @@
 ﻿import { NextResponse } from "next/server";
 import { requireStaff } from "@/lib/auth";
-import { toSiteContent, plainText, slugify, type ContentNode } from "@/lib/articles";
 import { redirectTo } from "@/lib/redirect";
 import { supabaseAdmin } from "@/lib/supabase-server";
+import { plainText, slugify, toSiteContent, type ContentNode } from "@/lib/articles";
+import { sanitizeArticleContent } from "@/lib/sanitize";
 
 const STATUSES = ["draft", "review", "scheduled", "published", "archived"] as const;
 
@@ -67,7 +68,7 @@ export async function POST(request: Request) {
   let slug = baseSlug;
 
   const excerpt = excerptInput || plainText(content).slice(0, 180);
-  const siteContent = toSiteContent(content);
+  const siteContent = toSiteContent(sanitizeArticleContent(content) as ContentNode[]);
 
   const insertPayload = {
     title,
@@ -83,6 +84,14 @@ export async function POST(request: Request) {
     excerpt,
     author_id: staff.user.id,
   };
+
+  // تعقيم المحتوى قبل الحفظ
+  try {
+    await sanitizeArticleContent(insertPayload);
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : "خطأ غير معروف";
+    return NextResponse.json({ error: "فشل تعقيم المحتوى: " + message }, { status: 400 });
+  }
 
   // إعادة المحاولة مع لاحقة رقمية لو الـ slug مستخدم.
   let lastError: string | null = null;

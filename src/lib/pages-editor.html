@@ -90,7 +90,9 @@
           statusEl.textContent = "تم حفظ التعديلات بنجاح.";
           statusEl.className = "status ok";
         }
-        function refreshPreview() { preview.innerHTML = document.getElementById("content").value; }
+        function refreshPreview() {
+          preview.textContent = document.getElementById("content").value;
+        }
         refreshPreview();
         document.getElementById("preview-btn").addEventListener("click", refreshPreview);
         document.getElementById("page-form").addEventListener("submit", function () {

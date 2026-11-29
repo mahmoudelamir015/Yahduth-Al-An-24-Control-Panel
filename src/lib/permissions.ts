@@ -30,6 +30,8 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     label: "المحتوى",
     items: [
       { slug: "categories.manage", label: "إدارة الأقسام" },
+      { slug: "archive.view", label: "عرض الأرشيف" },
+      { slug: "trash.view", label: "عرض سلة المحذوفات" },
       { slug: "pages.manage", label: "إدارة الصفحات الثابتة" },
       { slug: "messages.manage", label: "إدارة رسائل اتصل بنا" },
       { slug: "media.upload", label: "رفع الوسائط" },
