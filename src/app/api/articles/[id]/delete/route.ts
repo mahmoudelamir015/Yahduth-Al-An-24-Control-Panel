@@ -3,6 +3,15 @@ import { requireStaff } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase-server";
 import { logAudit } from "@/lib/audit";
 
+/**
+ * POST /api/articles/[id]/delete
+ *
+ * ⚠️ اسم المسار مضلل: ده **مش حذف نهائي** — هو نقل المقال إلى «سلة المحذوفات»
+ * (status = 'trash' + trashed_by/trashed_at).
+ *   • يتاح لصاحب articles.delete أو Super Admin فقط.
+ *   • الحذف النهائي الفعلي هو DELETE /api/trash/[id] (Super Admin فقط).
+ *   • الاسترجاع من DELETE /api/trash/[id] → POST /api/trash/[id].
+ */
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const staff = await requireStaff();
   if (!staff.permissions["articles.delete"] && !staff.isSuperAdmin) {

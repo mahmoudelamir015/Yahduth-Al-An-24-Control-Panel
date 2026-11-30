@@ -11,24 +11,44 @@ interface Props {
   status: string;
   siteUrl: string;
   canArchive: boolean;
-  canDelete: boolean;
+  /** ينقل المؤرشف إلى سلة المحذوفات — ويحتاج articles.delete. */
+  canTrash: boolean;
 }
 
 /**
  * أزرار إجراءات الصف في قائمة المقالات.
  * مكوّن عميل صغير ومستقل (بيكبّر الـ JS بحاجة صغيرة جداً) وباقي الصفحة Server Component.
+ *
+ * المصطلحات مقصودة بدقة:
+ *   أرشفة          → status = archived  (لسه في النظام، بيظهر في /articles/archived)
+ *   نقل للسلة      → status = trash     (بيختفي من الأرشيف، يظهر في /trash)
+ *   حذف نهائي      → DELETE من الداتابيز (Super Admin فقط، من /trash)
  */
-export function ArticleRowActions({ articleId, slug, status, siteUrl, canArchive, canDelete }: Props) {
+export function ArticleRowActions({ articleId, slug, status, siteUrl, canArchive, canTrash }: Props) {
   const router = useRouter();
-  const [busy, setBusy] = useState<"archive" | "delete" | null>(null);
+  const [busy, setBusy] = useState<"archive" | "trash" | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [, startTransition] = useTransition();
 
-  async function run(action: "archive" | "delete") {
+  /**
+   * «نقل للسلة» ممنوع على مقال مش مؤرشف (الـ API بيفشل بـ 400)،
+   * فبنؤرشفه الأول ثم ننقله — خطوتين متتاليتين بنفس الزر.
+   */
+  async function run(action: "archive" | "trash") {
     setBusy(action);
     setError(null);
     try {
+      if (action === "trash") {
+        if (status !== "archived") {
+          const archive = await fetch(`/api/articles/${articleId}/archive`, { method: "POST", headers: { Accept: "application/json" } });
+          if (!archive.ok) {
+            const payload = await archive.json().catch(() => null);
+            setError(payload?.error ?? "تعذر أرشفة المقال قبل نقله للسلة");
+            return;
+          }
+        }
+      }
       const response = await fetch(`/api/articles/${articleId}/${action}`, {
         method: "POST",
         headers: { Accept: "application/json" },
@@ -79,15 +99,15 @@ export function ArticleRowActions({ articleId, slug, status, siteUrl, canArchive
         </button>
       )}
 
-      {canDelete && (
+      {canTrash && status !== "trash" && (
         <button
           type="button"
           onClick={() => setConfirming(true)}
           disabled={busy !== null}
-          className="flex items-center gap-1 text-slate-600 hover:text-red-700 hover:underline disabled:opacity-50"
-          title="حذف المقال نهائياً"
+          className="flex items-center gap-1 text-slate-600 hover:text-amber-700 hover:underline disabled:opacity-50"
+          title={status === "archived" ? "نقل المؤرشف إلى سلة المحذوفات" : "أرشفة ثم النقل لسلة المحذوفات"}
         >
-          <Trash2 size={14} /> حذف
+          <Trash2 size={14} /> {status === "archived" ? "نقل للسلة" : "نقل لسلة المحذوفات"}
         </button>
       )}
 
@@ -102,16 +122,19 @@ export function ArticleRowActions({ articleId, slug, status, siteUrl, canArchive
           onClick={() => busy === null && setConfirming(false)}
         >
           <div className="w-full max-w-sm rounded-xl bg-white p-5 shadow-xl" onClick={(event) => event.stopPropagation()}>
-            <h3 id={`confirm-title-${articleId}`} className="text-base font-bold text-slate-900">هل أنت متأكد؟</h3>
-            <p className="mt-2 text-sm text-slate-600">هيتم حذف المقال نهائياً ومش هيكون فيه رجوع. متأكد؟</p>
+            <h3 id={`confirm-title-${articleId}`} className="text-base font-bold text-slate-900">نقل المقال لسلة المحذوفات؟</h3>
+            <p className="mt-2 text-sm text-slate-600">
+              هيتم نقل المقال لسلة المحذوفات ومش بيظهر في الموقع. تقدر ترجعه من صفحة «سلة المحذوفات».
+              {status !== "archived" && " وهنؤرشفه الأول تلقائياً."}
+            </p>
             <div className="mt-5 flex gap-2">
               <button
                 type="button"
-                onClick={() => void run("delete")}
+                onClick={() => void run(status === "archived" ? "trash" : "archive")}
                 disabled={busy !== null}
                 className="flex h-10 flex-1 items-center justify-center gap-2 rounded-lg bg-red-700 font-bold text-white hover:bg-red-800 disabled:opacity-60"
               >
-                {busy === "delete" ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />} نعم، احذف
+                {busy ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />} نعم، انقل للسلة
               </button>
               <button
                 type="button"

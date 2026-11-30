@@ -29,6 +29,15 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   return NextResponse.json({ category: data });
 }
 
+/**
+ * DELETE /api/categories/[id]
+ *
+ * حذف ناعم (soft delete): بيعلّم القسم deleted_at + is_active=false، وبيعمل أرشفة
+ * لمقالاته عبر soft_delete_category (archive_reason = 'category_deleted').
+ * الحذف النهائي للقسم متاح للمدير العام فقط حين يكون القسم متمسوحاً بالفعل،
+ * وبيعمل SET NULL لمقالاته قبل حذف الصف — لكن المسار ده مش بيستخدمه أي زر في الواجهة،
+ * فبيتعامل عادةً كـ soft delete من الشاشة.
+ */
 export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const staff = await requireStaff();
   if (!staff.permissions["categories.manage"] && !staff.isSuperAdmin) {

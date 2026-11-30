@@ -77,8 +77,8 @@ export default function CategoriesPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name, slug, description, sortOrder, isActive }),
       });
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.error || "تعذر حفظ القسم");
+      const body = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(body?.error || `تعذر حفظ القسم (${response.status})`);
       resetForm();
       await load();
     } catch (caught) {
@@ -93,8 +93,8 @@ export default function CategoriesPage() {
     setError(null);
     try {
       const response = await fetch(`/api/categories/${id}`, { method: "DELETE" });
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.error || "تعذر حذف القسم");
+      const body = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(body?.error || `تعذر حذف القسم (${response.status})`);
       await load();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "تعذر حذف القسم");
@@ -112,8 +112,8 @@ export default function CategoriesPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ isActive: true }),
       });
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.error || "تعذر استرجاع القسم");
+      const body = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(body?.error || `تعذر استرجاع القسم (${response.status})`);
       await load();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "تعذر استرجاع القسم");

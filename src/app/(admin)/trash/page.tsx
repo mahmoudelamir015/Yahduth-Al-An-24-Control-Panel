@@ -6,6 +6,12 @@ import { AdminBreadcrumbs } from "@/components/AdminBreadcrumbs";
 
 interface ArticleRow { id:string; title:string; slug:string; trashed_at:string|null }
 
+/**
+ * سلة المحذوفات — Super Admin فقط (الـ API بيرجع 403 لغيره).
+ * كلActions هنا نهائية على مستوى الحالة: «استرجاع» بترجع لدraft/published،
+ * و«حذف نهائي» بيمسح الصف من الداتابيز بالكامل ومش قابل للتراجع.
+ */
+
 export default function TrashPage(){
  const [rows,setRows]=useState<ArticleRow[]>([]);const [loading,setLoading]=useState(true);const [busy,setBusy]=useState<string|null>(null);const [error,setError]=useState<string|null>(null);
  async function load(){setLoading(true);setError(null);try{const r=await fetch("/api/trash",{cache:"no-store"});const b=await r.json();if(!r.ok)throw new Error(b.error||"تعذر تحميل السلة");setRows(b.articles??[])}catch(e){setError(e instanceof Error?e.message:"تعذر تحميل السلة")}finally{setLoading(false)}}

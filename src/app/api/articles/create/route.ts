@@ -5,6 +5,12 @@ import { supabaseAdmin } from "@/lib/supabase-server";
 import { plainText, slugify, toSiteContent, type ContentNode } from "@/lib/articles";
 import { sanitizeArticleContent } from "@/lib/sanitize";
 
+/**
+ * الحالات المسموح إنشاء مقال بها مباشرة.
+ * «trash» مستبعد عمداً: المقال البينتهي في السلة لازم يمر على أرشيف أولاً،
+ * والحذف بيتسجل في /api/articles/[id]/delete و /api/trash، مش من الإدخال.
+ */
+const CREATE_STATUSES = ["draft", "review", "scheduled"] as const;
 const STATUSES = ["draft", "review", "scheduled", "published", "archived"] as const;
 
 /**
@@ -42,7 +48,11 @@ export async function POST(request: Request) {
   const content = parseContent(form.get("content"));
   const categoryId = String(form.get("categoryId") ?? "").trim();
   const statusInput = String(form.get("status") ?? "draft");
-  const status = (STATUSES as readonly string[]).includes(statusInput) ? statusInput : "draft";
+  // published / archived تحتاج articles.publish وبتتحقق تحت؛ trash مرفوضة هنا لأي حد.
+  const allowedStatuses: readonly string[] = staff.permissions["articles.publish"]
+    ? STATUSES
+    : CREATE_STATUSES;
+  const status = allowedStatuses.includes(statusInput) ? statusInput : "draft";
   const isBreaking = form.get("isBreaking") === "on";
   const breakingExpiresAt = String(form.get("breakingExpiresAt") ?? "").trim();
   const scheduledAt = String(form.get("scheduledAt") ?? "").trim();
