@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { requireStaff } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase-server";
+import { logAudit } from "@/lib/audit";
 
 /**
  * حذف وسيط من Cloudinary ثم من جدول media.
@@ -67,6 +68,15 @@ export async function POST(request: Request) {
 
   const { error: deleteError } = await admin.from("media").delete().eq("id", id);
   if (deleteError) return NextResponse.json({ error: deleteError.message }, { status: 400 });
+
+  await logAudit({
+    actor: { id: staff.user.id },
+    action: "media.delete",
+    targetTable: "media",
+    targetId: id,
+    oldData: { public_id: row.public_id, resource_type: row.resource_type },
+    request,
+  });
 
   return NextResponse.json({ ok: true, cloudinaryDeleted });
 }

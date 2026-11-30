@@ -5,6 +5,7 @@ import { requireStaff } from "@/lib/auth";
 import { redirectTo } from "@/lib/redirect";
 import { supabaseAdmin } from "@/lib/supabase-server";
 import { sanitizeHtmlContent } from "@/lib/sanitize";
+import { logAudit } from "@/lib/audit";
 
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -77,6 +78,7 @@ export async function POST(request: Request) {
   }
 
   const admin = supabaseAdmin();
+  const { data: previous } = await admin.from("pages").select("title,slug,is_published").eq("id", id).maybeSingle();
   const { data, error } = await admin
     .from("pages")
     .update({ title, slug, content, is_published: isPublished })
@@ -89,6 +91,16 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: message }, { status: 400 });
   }
   if (!data) return NextResponse.json({ error: "الصفحة غير موجودة" }, { status: 404 });
+
+  await logAudit({
+    actor: { id: staff.user.id },
+    action: "page.update",
+    targetTable: "pages",
+    targetId: id,
+    oldData: previous,
+    newData: { title, slug: data.slug, is_published: isPublished },
+    request,
+  });
 
   return redirectTo(request, `/api/pages/update?slug=${encodeURIComponent(data.slug)}&saved=1`);
 }

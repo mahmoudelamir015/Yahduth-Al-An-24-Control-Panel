@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { requireStaff } from "@/lib/auth";
 import { redirectTo } from "@/lib/redirect";
 import { supabaseAdmin } from "@/lib/supabase-server";
+import { logAudit } from "@/lib/audit";
 
 export async function POST(request: Request) {
   const staff = await requireStaff();
@@ -41,6 +42,7 @@ export async function POST(request: Request) {
   }
 
   const admin = supabaseAdmin();
+  const { data: previous } = await admin.from("site_settings").select("logo_url").eq("id", true).maybeSingle();
   const { error } = await admin.from("site_settings").upsert({
     id: true,
     logo_url: uploadResult.secure_url,
@@ -48,5 +50,6 @@ export async function POST(request: Request) {
   });
 
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  await logAudit({ actor: { id: staff.user.id }, action: "settings.logo.update", targetTable: "site_settings", targetId: "true", oldData: previous, newData: { logo_url: uploadResult.secure_url }, request });
   return redirectTo(request, "/settings?logo=1");
 }

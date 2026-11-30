@@ -3,6 +3,7 @@ import { requireStaff } from "@/lib/auth";
 import { redirectTo } from "@/lib/redirect";
 import { supabaseAdmin } from "@/lib/supabase-server";
 import { applyUserPermissions } from "@/lib/staff";
+import { logAudit } from "@/lib/audit";
 
 export async function POST(request: Request) {
   const staff = await requireStaff();
@@ -68,6 +69,15 @@ export async function POST(request: Request) {
       `/users?edit=${data.user.id}&error=${encodeURIComponent(permissionsError instanceof Error ? permissionsError.message : "permissions")}`,
     );
   }
+
+  await logAudit({
+    actor: { id: staff.user.id },
+    action: "user.create",
+    targetTable: "profiles",
+    targetId: data.user.id,
+    newData: { email, full_name: fullName, role_id: roleId, status: "active", permissions: selected },
+    request,
+  });
 
   return redirectTo(request, "/users?created=1");
 }

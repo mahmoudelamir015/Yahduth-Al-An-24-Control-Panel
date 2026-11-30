@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { LayoutDashboard, Users, Settings, Palette, LogOut, FileText, Mail, Newspaper, Loader2, Menu, X, Tags, Archive, Trash2 } from "lucide-react";
+import { LayoutDashboard, Users, Settings, Palette, LogOut, FileText, Mail, Newspaper, Loader2, Menu, X, Tags, Archive, Trash2, MessageSquare, Image as ImageIcon, ScrollText } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useAutoRefresh } from "@/components/use-auto-refresh";
@@ -18,6 +18,7 @@ interface Props {
 export function AdminShell({ fullName, avatarUrl, roleName, permissions, children }: Props) {
   const pathname = usePathname();
   const [loggingOut, setLoggingOut] = useState(false);
+  const [logoutError, setLogoutError] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   // مزامنة: refresh عند الرجوع للتاب + كل 30 ثانية والتاب ظاهر.
@@ -44,6 +45,10 @@ export function AdminShell({ fullName, avatarUrl, roleName, permissions, childre
     { href: "/categories", label: "الأقسام", icon: Tags, show: Boolean(permissions["categories.manage"] || roleName === "مدير عام" || roleName === "Super Admin") },
     { href: "/articles/archived", label: "الأرشيف", icon: Archive, show: Boolean(permissions["archive.view"] || permissions["articles.edit"] || permissions["articles.publish"] || permissions["articles.delete"] || roleName === "مدير عام" || roleName === "Super Admin") },
     { href: "/trash", label: "سلة المحذوفات", icon: Trash2, show: Boolean(permissions["trash.view"] || roleName === "مدير عام" || roleName === "Super Admin") },
+    { href: "/comments", label: "التعليقات", icon: MessageSquare, show: permissions["comments.moderate"] },
+    { href: "/newsletter", label: "النشرة البريدية", icon: Mail, show: permissions["newsletter.view"] },
+    { href: "/media", label: "مكتبة الوسائط", icon: ImageIcon, show: permissions["media.upload"] || permissions["media.delete"] },
+    { href: "/audit", label: "سجل العمليات", icon: ScrollText, show: permissions["audit.view"] },
     { href: "/users", label: "الموظفون", icon: Users, show: permissions["users.manage"] },
     { href: "/pages", label: "إدارة الصفحات", icon: FileText, show: permissions["pages.manage"] },
     { href: "/messages", label: "رسائل اتصل بنا", icon: Mail, show: permissions["messages.manage"] },
@@ -59,21 +64,23 @@ export function AdminShell({ fullName, avatarUrl, roleName, permissions, childre
    */
   async function logOut() {
     setLoggingOut(true);
+    setLogoutError(null);
     try {
-      await fetch("/api/auth/logout", { method: "POST", redirect: "manual" });
+      const response = await fetch("/api/auth/logout", { method: "POST", cache: "no-store" });
+      if (!response.ok) throw new Error("Logout request failed");
+      window.location.replace("/login?loggedOut=1");
     } catch {
-      // لو الاتصال فشل بنعمل hard redirect برضه — الكوكيز هتتمسح من الرد.
+      setLoggingOut(false);
+      setLogoutError("تعذر تسجيل الخروج. حاول مرة أخرى.");
     }
-    // replace بدل assign: مفيش زر »رجوع« بيرجعك لداشبورد مسجّلة دخول.
-    window.location.replace("/login?loggedOut=1");
   }
 
   return (
-    <div className="min-h-screen bg-slate-100" dir="rtl">
+    <div className="admin-shell min-h-screen" dir="rtl">
       {sidebarOpen && (
         <button type="button" aria-label="إغلاق القائمة" onClick={() => setSidebarOpen(false)} className="fixed inset-0 z-40 bg-slate-950/40 lg:hidden" />
       )}
-      <aside id="admin-sidebar" className={`fixed right-0 top-0 z-50 h-dvh w-[17rem] max-w-[82vw] border-l border-slate-200 bg-white shadow-xl transition-transform duration-300 lg:z-40 lg:w-64 lg:translate-x-0 lg:shadow-none ${sidebarOpen ? "translate-x-0" : "translate-x-full"}`}>
+      <aside id="admin-sidebar" className={`glass-strong fixed right-0 top-0 z-50 h-dvh w-[17rem] max-w-[82vw] border-l border-white/50 shadow-xl transition-transform duration-300 lg:z-40 lg:w-64 lg:translate-x-0 lg:shadow-none ${sidebarOpen ? "translate-x-0" : "translate-x-full"}`}>
         <div className="flex h-20 items-center justify-between border-b border-slate-200 px-4 lg:h-32 lg:justify-center">
           <Image src="/logo-new.png" alt="لوجو يحدث الآن 24" width={1360} height={768} className="h-auto w-40 mix-blend-multiply lg:w-52" priority />
           <button type="button" aria-label="إغلاق القائمة" onClick={() => setSidebarOpen(false)} className="flex h-11 w-11 items-center justify-center rounded-full text-slate-600 hover:bg-slate-100 lg:hidden"><X size={22} /></button>
@@ -90,7 +97,7 @@ export function AdminShell({ fullName, avatarUrl, roleName, permissions, childre
         </nav>
       </aside>
       <div className="min-h-screen lg:mr-64">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200 bg-white/95 px-3 backdrop-blur sm:h-20 sm:px-6">
+        <header className="glass-strong sticky top-0 z-30 flex h-16 items-center justify-between border-b border-white/50 px-3 sm:h-20 sm:px-6">
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <button type="button" aria-label="فتح القائمة" aria-controls="admin-sidebar" aria-expanded={sidebarOpen} onClick={() => setSidebarOpen(true)} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 lg:hidden"><Menu size={22} /></button>
             <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-slate-200 bg-white sm:h-11 sm:w-11">
@@ -98,10 +105,11 @@ export function AdminShell({ fullName, avatarUrl, roleName, permissions, childre
             </div>
             <div className="min-w-0"><p className="truncate text-sm font-bold text-slate-900 sm:text-base">أهلاً بك، {fullName}</p><p className="truncate text-[11px] text-slate-500 sm:text-xs">{roleName}</p></div>
           </div>
-          <button type="button" onClick={() => void logOut()} disabled={loggingOut} className="flex h-11 shrink-0 items-center gap-2 rounded-lg border border-slate-200 px-2.5 text-sm text-slate-600 hover:bg-slate-50 disabled:opacity-60 sm:px-3">
+          <button type="button" aria-label="تسجيل الخروج" onClick={() => void logOut()} disabled={loggingOut} className="glass-hover flex h-11 shrink-0 items-center gap-2 rounded-lg border border-white/60 px-2.5 text-sm text-slate-600 hover:bg-white/70 disabled:opacity-60 sm:px-3">
             {loggingOut ? <Loader2 size={17} className="animate-spin" /> : <LogOut size={17} />}<span className="hidden sm:inline">تسجيل الخروج</span>
           </button>
         </header>
+        {logoutError && <p role="alert" className="mx-3 mt-3 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-700 sm:mx-6">{logoutError}</p>}
         <main className="min-w-0 p-3 sm:p-6">{children}</main>
       </div>
     </div>

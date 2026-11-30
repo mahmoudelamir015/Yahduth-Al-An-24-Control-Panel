@@ -4,6 +4,7 @@ import { redirectTo } from "@/lib/redirect";
 import { supabaseAdmin } from "@/lib/supabase-server";
 import { plainText, slugify, toSiteContent, type ArticleRow, type ContentNode } from "@/lib/articles";
 import { sanitizeArticleContent } from "@/lib/sanitize";
+import { logAudit } from "@/lib/audit";
 
 const STATUSES = ["draft", "review", "scheduled", "published", "archived"] as const;
 
@@ -32,7 +33,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const { id } = await params;
 
   const admin = supabaseAdmin();
-  const { data: article } = await admin.from("articles").select("id, slug, author_id, status, published_at").eq("id", id).maybeSingle();
+  const { data: article } = await admin.from("articles").select("id,title,slug,author_id,status,published_at,category_id,is_breaking").eq("id", id).maybeSingle();
   if (!article) return NextResponse.json({ error: "المقال غير موجود" }, { status: 404 });
 
   const row = article as Pick<ArticleRow, "id" | "slug" | "author_id" | "status" | "published_at">;
@@ -104,6 +105,16 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const message = error.code === "23505" ? "الرابط (slug) مستخدم بالفعل — غيّره" : error.message;
     return NextResponse.json({ error: message }, { status: 400 });
   }
+
+  await logAudit({
+    actor: { id: staff.user.id },
+    action: row.status === status ? "article.update" : `article.status.${status}`,
+    targetTable: "articles",
+    targetId: id,
+    oldData: { title: article.title, slug: article.slug, status: row.status, category_id: article.category_id, is_breaking: article.is_breaking },
+    newData: { title, slug, status, category_id: categoryId, is_breaking: isBreaking },
+    request,
+  });
 
   return redirectTo(request, `/articles/edit/${id}?saved=1`);
 }

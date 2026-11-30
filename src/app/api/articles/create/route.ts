@@ -4,6 +4,7 @@ import { redirectTo } from "@/lib/redirect";
 import { supabaseAdmin } from "@/lib/supabase-server";
 import { plainText, slugify, toSiteContent, type ContentNode } from "@/lib/articles";
 import { sanitizeArticleContent } from "@/lib/sanitize";
+import { logAudit } from "@/lib/audit";
 
 /**
  * الحالات المسموح إنشاء مقال بها مباشرة.
@@ -114,6 +115,14 @@ export async function POST(request: Request) {
 
     if (!error && data) {
       await linkPendingMedia(admin, data.id, form.get("pendingMedia"));
+      await logAudit({
+        actor: { id: staff.user.id },
+        action: "article.create",
+        targetTable: "articles",
+        targetId: data.id,
+        newData: { title, slug: data.slug, status, category_id: categoryId, is_breaking: isBreaking },
+        request,
+      });
       return redirectTo(request, `/articles/edit/${data.id}?created=1`);
     }
     lastError = error?.message ?? "تعذر حفظ المقال";

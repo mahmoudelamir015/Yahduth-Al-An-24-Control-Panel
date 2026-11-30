@@ -25,8 +25,8 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const message = error ? MESSAGES[error] ?? MESSAGES.auth : null;
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
-      <form action="/api/auth/login" method="post" className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
+    <main className="flex min-h-screen items-center justify-center px-4">
+    <form action="/api/auth/login" method="post" className="glass-strong w-full max-w-md rounded-2xl p-8 shadow-sm">
         <div className="mb-6 flex justify-center">
           <Image src="/logo-new.png" alt="لوجو يحدث الآن 24" width={1360} height={768} className="h-auto w-52 mix-blend-multiply" priority />
         </div>
@@ -60,7 +60,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         )}
 
         <label className="mb-2 block text-sm font-medium text-slate-700" htmlFor="email">البريد الإلكتروني</label>
-        <input id="email" name="email" type="email" required dir="ltr" className="mb-4 h-11 w-full rounded-lg border border-slate-300 px-3 text-left outline-none focus:border-red-600" />
+        <input id="email" name="email" type="email" required dir="ltr" className="field mb-4 text-left" />
         <label className="mb-2 block text-sm font-medium text-slate-700" htmlFor="password">كلمة المرور</label>
         <PasswordField />
         <button type="submit" className="h-11 w-full rounded-lg bg-red-700 font-bold text-white transition hover:bg-red-800">دخول</button>

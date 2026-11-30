@@ -36,18 +36,38 @@ export async function getCurrentStaff() {
   const { data: { user }, error } = await supabase.auth.getUser();
   if (error || !user) return null;
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("id, email, full_name, avatar_url, status, role_id, roles(name, slug)")
-    .eq("id", user.id)
-    .maybeSingle();
+  // استعلامان متوازيان: البروفايل + الصلاحيات دفعة واحدة.
+  // staff_permissions (migration 0020) بترجع كل الصلاحيات في نداء واحد بدل
+  // 18 نداء has_permission متتالي — ده كان أكبر سبب لبطء كل صفحة في اللوحة.
+  const [profileResult, permissionsResult] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("id, email, full_name, avatar_url, status, role_id, roles(name, slug)")
+      .eq("id", user.id)
+      .maybeSingle(),
+    supabase.rpc("staff_permissions", { p_user_id: user.id }),
+  ]);
 
+  const profile = profileResult.data;
   if (!profile || profile.status !== "active" || !profile.role_id) return null;
 
   const permissions: Record<string, boolean> = {};
-  for (const slug of PERMISSION_SLUGS) {
-    const { data } = await supabase.rpc("has_permission", { p_user_id: user.id, p_permission_slug: slug });
-    permissions[slug] = data === true;
+  for (const slug of PERMISSION_SLUGS) permissions[slug] = false;
+
+  const rows = permissionsResult.data as Array<{ slug: string }> | null;
+  if (!permissionsResult.error && Array.isArray(rows)) {
+    for (const row of rows) {
+      if (row?.slug) permissions[row.slug] = true;
+    }
+  } else {
+    // fallback: لو 0020 لسه منتطبقة على البيئة، نرجع للطريقة القديمة
+    // (أبطأ بس صحيحة) عشان اللوحة متقعش.
+    await Promise.all(
+      PERMISSION_SLUGS.map(async (slug) => {
+        const { data } = await supabase.rpc("has_permission", { p_user_id: user.id, p_permission_slug: slug });
+        permissions[slug] = data === true;
+      }),
+    );
   }
 
   const role = profile.roles as unknown as { name: string; slug: string } | null;

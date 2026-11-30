@@ -86,3 +86,233 @@ body {
   pointer-events: none;
   height: 0;
 }
+
+/* ============================================================================
+   لوحة التحكم — نظام تصميم Glassmorphism
+   CSS خالص: مفيش أي مكتبة أنيميشن. الـ blur محدود (14px) عشان ماياكلش GPU،
+   والحركة كلها transitions على transform/opacity فقط (compositor-friendly).
+   ============================================================================ */
+
+:root {
+  --glass-bg: rgba(255, 255, 255, 0.62);
+  --glass-bg-strong: rgba(255, 255, 255, 0.82);
+  --glass-border: rgba(255, 255, 255, 0.24);
+  --glass-border-soft: rgba(255, 255, 255, 0.2);
+  --glass-shadow: 0 8px 28px -12px rgba(15, 23, 42, 0.18);
+  --glass-shadow-lg: 0 18px 48px -18px rgba(15, 23, 42, 0.26);
+  --brand: #e11d3c;
+  --brand-soft: rgba(225, 29, 60, 0.09);
+  --ink: #0f172a;
+  --ink-soft: #64748b;
+  --radius: 1rem;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  font-family: var(--font-tajawal), "Tajawal", "Segoe UI", system-ui, sans-serif;
+  color: var(--ink);
+  background-color: #eef2f7;
+  background-image:
+    radial-gradient(ellipse 60% 50% at 88% -8%, rgba(225, 29, 60, 0.16), transparent 70%),
+    radial-gradient(ellipse 50% 45% at 4% 6%, rgba(59, 130, 246, 0.14), transparent 70%),
+    radial-gradient(ellipse 55% 40% at 50% 108%, rgba(20, 184, 166, 0.12), transparent 70%);
+  background-attachment: fixed;
+  min-height: 100dvh;
+}
+
+/* ---------- طبقة الزجاج الأساسية ---------- */
+.glass {
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius);
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
+  backdrop-filter: blur(14px) saturate(150%);
+}
+
+.glass-strong {
+  background: var(--glass-bg-strong);
+  border: 1px solid var(--glass-border);
+  -webkit-backdrop-filter: blur(12px) saturate(155%);
+  backdrop-filter: blur(12px) saturate(155%);
+}
+
+.admin-shell main :is(article, form, section, div)[class*="rounded"][class*="border"][class*="bg-white"] {
+  background-color: var(--glass-bg);
+  border-color: var(--glass-border-soft);
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+/* لو الكارت جوه طبقة زجاجية تانية، مفيش داعي لـ blur جديد (تكلفة GPU مضاعفة) */
+.glass .glass,
+.glass-strong .glass {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background: rgba(255, 255, 255, 0.55);
+  box-shadow: none;
+}
+
+.glass-hover {
+  transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+  will-change: auto;
+}
+.glass-hover:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--glass-shadow-lg);
+  border-color: rgba(255, 255, 255, 0.75);
+}
+
+/* ---------- أزرار ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border-radius: 0.75rem;
+  font-weight: 700;
+  font-size: 0.875rem;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, transform 150ms ease, box-shadow 150ms ease, opacity 150ms ease;
+}
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.btn:active:not(:disabled) {
+  transform: scale(0.985);
+}
+.btn-primary {
+  background: linear-gradient(135deg, #e11d3c, #b91c1c);
+  color: #fff;
+  box-shadow: 0 8px 20px -10px rgba(225, 29, 60, 0.85);
+}
+.btn-primary:hover:not(:disabled) {
+  box-shadow: 0 12px 26px -10px rgba(225, 29, 60, 0.9);
+}
+.btn-glass {
+  background: rgba(255, 255, 255, 0.7);
+  border-color: rgba(255, 255, 255, 0.85);
+  color: #334155;
+  box-shadow: 0 4px 14px -8px rgba(15, 23, 42, 0.25);
+}
+.btn-glass:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--brand);
+}
+.btn-danger {
+  background: rgba(254, 226, 226, 0.85);
+  border-color: rgba(248, 113, 113, 0.35);
+  color: #b91c1c;
+}
+
+/* ---------- حقول الإدخال ---------- */
+.field {
+  width: 100%;
+  min-height: 2.75rem;
+  border-radius: 0.75rem;
+  border: 1px solid rgba(148, 163, 184, 0.38);
+  background: rgba(255, 255, 255, 0.78);
+  padding: 0 0.85rem;
+  font-size: 0.875rem;
+  color: var(--ink);
+  outline: none;
+  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+}
+.field::placeholder {
+  color: #94a3b8;
+}
+.field:focus {
+  border-color: rgba(225, 29, 60, 0.55);
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(225, 29, 60, 0.12);
+}
+textarea.field {
+  padding: 0.65rem 0.85rem;
+  line-height: 1.7;
+  resize: vertical;
+}
+
+/* ---------- عناوين الأقسام ---------- */
+.page-title {
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+.page-subtitle {
+  margin-top: 0.25rem;
+  font-size: 0.875rem;
+  color: var(--ink-soft);
+}
+
+/* ---------- جداول زجاجية ---------- */
+.glass-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.875rem;
+  text-align: right;
+}
+.glass-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: rgba(248, 250, 252, 0.92);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  padding: 0.8rem 1rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #64748b;
+  white-space: nowrap;
+}
+.glass-table tbody td {
+  padding: 0.8rem 1rem;
+  border-top: 1px solid rgba(148, 163, 184, 0.18);
+  vertical-align: top;
+}
+.glass-table tbody tr {
+  transition: background-color 140ms ease;
+}
+.glass-table tbody tr:hover {
+  background: rgba(255, 255, 255, 0.55);
+}
+
+/* ---------- شارات ---------- */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  border-radius: 999px;
+  padding: 0.2rem 0.65rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* احترام تفضيل تقليل الحركة */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+/* أجهزة ضعيفة: نشيل الـ blur تماماً ونستخدم خلفية صلبة شبه شفافة */
+@media (max-width: 640px) {
+  .glass,
+  .glass-strong {
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+    background: rgba(255, 255, 255, 0.8);
+  }
+}

@@ -3,6 +3,7 @@ import { requireStaff } from "@/lib/auth";
 import { redirectTo } from "@/lib/redirect";
 import { supabaseAdmin } from "@/lib/supabase-server";
 import { applyUserPermissions } from "@/lib/staff";
+import { logAudit } from "@/lib/audit";
 
 /** تعديل موظف: الاسم + الدور + الصلاحيات المفصلة (overrides في user_permissions). */
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -22,6 +23,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   }
 
   const admin = supabaseAdmin();
+  const { data: previous } = await admin.from("profiles").select("full_name,role_id").eq("id", id).maybeSingle();
   const { data: targetRole } = await admin.from("roles").select("id, slug").eq("id", roleId).maybeSingle();
   if (!targetRole) return NextResponse.json({ error: "الدور المحدد غير صالح" }, { status: 400 });
 
@@ -41,6 +43,16 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const message = permissionsError instanceof Error ? permissionsError.message : "تعذر حفظ الصلاحيات";
     return redirectTo(request, `/users?edit=${id}&error=${encodeURIComponent(message)}`);
   }
+
+  await logAudit({
+    actor: { id: staff.user.id },
+    action: "user.update",
+    targetTable: "profiles",
+    targetId: id,
+    oldData: previous,
+    newData: { full_name: fullName, role_id: roleId, role_slug: targetRole.slug, permissions: selected },
+    request,
+  });
 
   return redirectTo(request, "/users?saved=1");
 }

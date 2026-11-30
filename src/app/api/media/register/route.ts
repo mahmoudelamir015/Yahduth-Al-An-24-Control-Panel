@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireStaff } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase-server";
+import { logAudit } from "@/lib/audit";
 
 interface RegisterBody {
   url?: string;
@@ -67,6 +68,15 @@ export async function POST(request: Request) {
       .from("article_media")
       .insert({ article_id: body.articleId, media_id: media.id, position: count ?? 0 });
   }
+
+  await logAudit({
+    actor: { id: staff.user.id },
+    action: "media.upload",
+    targetTable: "media",
+    targetId: media.id,
+    newData: { resource_type: media.resource_type, format: media.format, width: media.width, height: media.height, article_id: body.articleId ?? null },
+    request,
+  });
 
   return NextResponse.json({ media });
 }
