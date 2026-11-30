@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AdminBreadcrumbs } from "@/components/AdminBreadcrumbs";
 import { PermissionPicker } from "@/components/PermissionPicker";
+import { UserDeleteButton } from "@/components/UserDeleteButton";
 import { requireStaff } from "@/lib/auth";
 import { PERMISSION_GROUPS, ROLE_LABELS, roleLabel } from "@/lib/permissions";
 import { listPermissions, listRoles, listStaff, rolePermissionMap, userOverrideMap } from "@/lib/staff";
@@ -144,7 +145,24 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
                   </span>
                 </td>
                 <td className="px-4 py-3">
-                  <Link href={`/users?edit=${row.id}`} className="font-bold text-red-700 hover:underline">تعديل الصلاحيات</Link>
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                    <Link href={`/users?edit=${row.id}`} className="font-bold text-red-700 hover:underline">تعديل</Link>
+                    {row.id !== staff.user.id && (
+                      <>
+                        <form action={`/api/users/${row.id}/actions`} method="post">
+                          <input type="hidden" name="action" value="toggle" />
+                          <button
+                            type="submit"
+                            className={`font-bold hover:underline ${row.status === "active" ? "text-amber-700" : "text-emerald-700"}`}
+                            title={row.status === "active" ? "إيقاف الحساب: مش هيقدر يسجّل دخول" : "تفعيل الحساب"}
+                          >
+                            {row.status === "active" ? "إيقاف" : "تفعيل"}
+                          </button>
+                        </form>
+                        <UserDeleteButton userId={row.id} userName={row.full_name || row.email} />
+                      </>
+                    )}
+                  </div>
                 </td>
               </tr>
             ))}

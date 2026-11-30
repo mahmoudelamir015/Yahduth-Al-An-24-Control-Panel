@@ -122,6 +122,27 @@ export default function CategoriesPage() {
     }
   }
 
+  async function toggleActive(row: CategoryRow) {
+    setBusy(row.id);
+    setError(null);
+    try {
+      const response = await fetch(`/api/categories/${row.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isActive: !row.is_active }),
+      });
+      const body = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(body?.error || `تعذر تغيير حالة القسم (${response.status})`);
+      // تحديث متفائل: الواجهة تتغير فوراً بدل ما ننتظر إعادة تحميل القائمة.
+      setRows((current) => current.map((item) => (item.id === row.id ? { ...item, is_active: !item.is_active } : item)));
+      await load();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "تعذر تغيير حالة القسم");
+    } finally {
+      setBusy(null);
+    }
+  }
+
   return (
     <section className="space-y-5">
       <AdminBreadcrumbs />
@@ -142,7 +163,21 @@ export default function CategoriesPage() {
                       <td className="px-4 py-3 font-bold text-slate-900">{row.name}</td>
                       <td className="px-4 py-3 text-slate-500" dir="ltr">{row.slug}</td>
                       <td className="px-4 py-3">{row.sort_order}</td>
-                      <td className="px-4 py-3">{row.is_active ? "نشط" : "غير نشط"}</td>
+                      <td className="px-4 py-3">
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={row.is_active}
+                          aria-label={`${row.is_active ? "إيقاف" : "تشغيل"} قسم ${row.name}`}
+                          onClick={() => void toggleActive(row)}
+                          disabled={busy !== null}
+                          className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors disabled:opacity-50 ${row.is_active ? "bg-emerald-500" : "bg-slate-300"}`}
+                        >
+                          {/* RTL: المقبض بيبدأ من اليمين وبيتحرك للشمال لما القسم يتفعّل */}
+                          <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${row.is_active ? "-translate-x-7" : "translate-x-0"}`} />
+                        </button>
+                        <span className="ms-2 text-xs text-slate-500">{row.is_active ? "نشط" : "غير نشط"}</span>
+                      </td>
                       <td className="px-4 py-3"><div className="flex gap-3"><button type="button" onClick={() => startEdit(row)} className="flex items-center gap-1 text-red-700"><Pencil size={15} />تعديل</button><button type="button" onClick={() => void remove(row.id)} disabled={busy !== null} className="flex items-center gap-1 text-slate-600"><Trash2 size={15} />حذف</button></div></td>
                     </tr>
                   ))}

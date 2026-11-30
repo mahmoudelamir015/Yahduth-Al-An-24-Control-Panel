@@ -13,9 +13,14 @@ export async function GET(request: Request) {
   const limit = 20;
   const from = (page - 1) * limit;
   const admin = supabaseAdmin();
+  // articles فيها علاقتين بـ profiles (author_id و trashed_by)، فلازم نحدد العلاقة بالاسم
+  // وإلا PostgREST بيرجع PGRST201: more than one relationship was found.
   const { data, count, error } = await admin
     .from("articles")
-    .select("id,slug,title,category_id,status,archive_reason,trashed_by,trashed_at,author_id,updated_at,categories(name,slug),profiles(full_name)", { count: "exact" })
+    .select(
+      "id,slug,title,category_id,status,archive_reason,trashed_by,trashed_at,author_id,updated_at,categories(name,slug),trashed_profile:profiles!articles_trashed_by_fkey(full_name)",
+      { count: "exact" },
+    )
     .eq("status", "trash")
     .order("trashed_at", { ascending: false })
     .range(from, from + limit - 1);

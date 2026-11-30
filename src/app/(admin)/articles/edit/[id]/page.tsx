@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { AdminBreadcrumbs } from "@/components/AdminBreadcrumbs";
-import { ArticleForm } from "@/components/ArticleForm";
+import { ArticleFormLazy } from "@/components/ArticleFormLazy";
 import { requireStaff } from "@/lib/auth";
 import { getArticle, listCategories } from "@/lib/articles";
 
@@ -68,7 +68,7 @@ export default async function EditArticlePage({
         </p>
       )}
 
-      <ArticleForm
+      <ArticleFormLazy
         mode="edit"
         categories={categories.map(({ id: categoryId, name }) => ({ id: categoryId, name }))}
         initial={{

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Archive, Eye, Pencil, Trash2, Loader2 } from "lucide-react";
+import { notifyDataChanged } from "@/components/use-auto-refresh";
 
 interface Props {
   articleId: string;
@@ -60,6 +61,7 @@ export function ArticleRowActions({ articleId, slug, status, siteUrl, canArchive
       }
       setConfirming(false);
       startTransition(() => router.refresh());
+      notifyDataChanged();
     } catch {
       setError("تعذر الاتصال بالسيرفر");
     } finally {

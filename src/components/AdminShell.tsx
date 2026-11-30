@@ -5,6 +5,7 @@ import Link from "next/link";
 import { LayoutDashboard, Users, Settings, Palette, LogOut, FileText, Mail, Newspaper, Loader2, Menu, X, Tags, Archive, Trash2 } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { useAutoRefresh } from "@/components/use-auto-refresh";
 
 interface Props {
   fullName: string;
@@ -19,6 +20,9 @@ export function AdminShell({ fullName, avatarUrl, roleName, permissions, childre
   const [loggingOut, setLoggingOut] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
+  // مزامنة: refresh عند الرجوع للتاب + كل 30 ثانية والتاب ظاهر.
+  useAutoRefresh();
+
   useEffect(() => setSidebarOpen(false), [pathname]);
   useEffect(() => {
     if (!sidebarOpen) return;
@@ -26,6 +30,8 @@ export function AdminShell({ fullName, avatarUrl, roleName, permissions, childre
     document.body.style.overflow = "hidden";
     return () => { document.body.style.overflow = previous; };
   }, [sidebarOpen]);
+
+  // القائمة على الموبايل بتتحمل أول ما المستخدم يدوس (مش من أول تحميل الصفحة).
 
   const links = [
     { href: "/dashboard", label: "لوحة التحكم", icon: LayoutDashboard, show: true },
@@ -58,7 +64,8 @@ export function AdminShell({ fullName, avatarUrl, roleName, permissions, childre
     } catch {
       // لو الاتصال فشل بنعمل hard redirect برضه — الكوكيز هتتمسح من الرد.
     }
-    window.location.assign("/login");
+    // replace بدل assign: مفيش زر »رجوع« بيرجعك لداشبورد مسجّلة دخول.
+    window.location.replace("/login?loggedOut=1");
   }
 
   return (
