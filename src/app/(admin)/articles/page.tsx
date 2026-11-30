@@ -26,7 +26,8 @@ export default async function ArticlesPage() {
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
   const canEdit = Boolean(staff.permissions["articles.edit"]);
   const canArchive = canEdit || Boolean(staff.permissions["articles.delete"]);
-  const canDelete = Boolean(staff.permissions["articles.delete"]);
+  // «نقل للسلة» = articles.delete (أو Super Admin). «الحذف النهائي» ما زال من /trash فقط.
+  const canTrash = Boolean(staff.permissions["articles.delete"]) || staff.isSuperAdmin;
 
   return (
     <section className="space-y-5">
@@ -80,9 +81,8 @@ export default async function ArticlesPage() {
                     slug={article.slug}
                     status={article.status}
                     siteUrl={siteUrl}
-                    canEdit={canEdit || article.author_id === staff.user.id}
                     canArchive={canArchive || article.author_id === staff.user.id}
-                    canDelete={canDelete}
+                    canTrash={canTrash}
                   />
                 </td>
               </tr>

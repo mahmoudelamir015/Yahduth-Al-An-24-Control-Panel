@@ -2,9 +2,9 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { LayoutDashboard, Users, Settings, Palette, LogOut, FileText, Mail, Newspaper, Loader2 } from "lucide-react";
+import { LayoutDashboard, Users, Settings, Palette, LogOut, FileText, Mail, Newspaper, Loader2, Menu, X, Tags, Archive, Trash2 } from "lucide-react";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 interface Props {
   fullName: string;
@@ -17,6 +17,15 @@ interface Props {
 export function AdminShell({ fullName, avatarUrl, roleName, permissions, children }: Props) {
   const pathname = usePathname();
   const [loggingOut, setLoggingOut] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  useEffect(() => setSidebarOpen(false), [pathname]);
+  useEffect(() => {
+    if (!sidebarOpen) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = previous; };
+  }, [sidebarOpen]);
 
   const links = [
     { href: "/dashboard", label: "لوحة التحكم", icon: LayoutDashboard, show: true },
@@ -26,6 +35,9 @@ export function AdminShell({ fullName, avatarUrl, roleName, permissions, childre
       icon: Newspaper,
       show: permissions["articles.create"] || permissions["articles.edit"] || permissions["articles.publish"],
     },
+    { href: "/categories", label: "الأقسام", icon: Tags, show: Boolean(permissions["categories.manage"] || roleName === "مدير عام" || roleName === "Super Admin") },
+    { href: "/articles/archived", label: "الأرشيف", icon: Archive, show: Boolean(permissions["archive.view"] || permissions["articles.edit"] || permissions["articles.publish"] || permissions["articles.delete"] || roleName === "مدير عام" || roleName === "Super Admin") },
+    { href: "/trash", label: "سلة المحذوفات", icon: Trash2, show: Boolean(permissions["trash.view"] || roleName === "مدير عام" || roleName === "Super Admin") },
     { href: "/users", label: "الموظفون", icon: Users, show: permissions["users.manage"] },
     { href: "/pages", label: "إدارة الصفحات", icon: FileText, show: permissions["pages.manage"] },
     { href: "/messages", label: "رسائل اتصل بنا", icon: Mail, show: permissions["messages.manage"] },
@@ -51,46 +63,39 @@ export function AdminShell({ fullName, avatarUrl, roleName, permissions, childre
 
   return (
     <div className="min-h-screen bg-slate-100" dir="rtl">
-      <aside className="fixed right-0 top-0 z-40 h-screen w-64 border-l border-slate-200 bg-white">
-        <div className="flex h-32 items-center justify-center border-b border-slate-200 px-4">
-          <Image src="/logo-new.png" alt="لوجو يحدث الآن 24" width={1360} height={768} className="h-auto w-52 mix-blend-multiply" priority />
+      {sidebarOpen && (
+        <button type="button" aria-label="إغلاق القائمة" onClick={() => setSidebarOpen(false)} className="fixed inset-0 z-40 bg-slate-950/40 lg:hidden" />
+      )}
+      <aside id="admin-sidebar" className={`fixed right-0 top-0 z-50 h-dvh w-[17rem] max-w-[82vw] border-l border-slate-200 bg-white shadow-xl transition-transform duration-300 lg:z-40 lg:w-64 lg:translate-x-0 lg:shadow-none ${sidebarOpen ? "translate-x-0" : "translate-x-full"}`}>
+        <div className="flex h-20 items-center justify-between border-b border-slate-200 px-4 lg:h-32 lg:justify-center">
+          <Image src="/logo-new.png" alt="لوجو يحدث الآن 24" width={1360} height={768} className="h-auto w-40 mix-blend-multiply lg:w-52" priority />
+          <button type="button" aria-label="إغلاق القائمة" onClick={() => setSidebarOpen(false)} className="flex h-11 w-11 items-center justify-center rounded-full text-slate-600 hover:bg-slate-100 lg:hidden"><X size={22} /></button>
         </div>
-        <nav className="space-y-1 p-3">
+        <nav className="h-[calc(100dvh-5rem)] space-y-1 overflow-y-auto p-3 lg:h-auto">
           {links.filter((link) => link.show).map(({ href, label, icon: Icon }) => {
             const active = pathname === href || pathname.startsWith(`${href}/`);
             return (
-              <Link
-                key={href}
-                href={href}
-                className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium ${
-                  active ? "bg-red-50 text-red-700" : "text-slate-700 hover:bg-red-50 hover:text-red-700"
-                }`}
-              >
-                <Icon size={19} /><span>{label}</span>
+              <Link key={href} href={href} onClick={() => setSidebarOpen(false)} className={`flex min-h-11 items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium ${active ? "bg-red-50 text-red-700" : "text-slate-700 hover:bg-red-50 hover:text-red-700"}`}>
+                <Icon size={19} className="shrink-0" /><span>{label}</span>
               </Link>
             );
           })}
         </nav>
       </aside>
-      <div className="mr-64 min-h-screen">
-        <header className="flex h-20 items-center justify-between border-b border-slate-200 bg-white px-6">
-          <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border border-slate-200 bg-white">
-              <Image src={avatarUrl || "/logo-new.png"} alt={avatarUrl ? `صورة ${fullName}` : "شعار يحدث الآن 24"} width={44} height={44} unoptimized className={`h-full w-full ${avatarUrl ? "object-cover" : "object-cover mix-blend-multiply"}`} />
+      <div className="min-h-screen lg:mr-64">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200 bg-white/95 px-3 backdrop-blur sm:h-20 sm:px-6">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+            <button type="button" aria-label="فتح القائمة" aria-controls="admin-sidebar" aria-expanded={sidebarOpen} onClick={() => setSidebarOpen(true)} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 lg:hidden"><Menu size={22} /></button>
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-slate-200 bg-white sm:h-11 sm:w-11">
+              <Image src={avatarUrl || "/logo-new.png"} alt={avatarUrl ? `صورة ${fullName}` : "شعار يحدث الآن 24"} width={44} height={44} unoptimized className="h-full w-full object-cover" />
             </div>
-            <div><p className="font-bold text-slate-900">أهلاً بك، {fullName}</p><p className="text-xs text-slate-500">{roleName}</p></div>
+            <div className="min-w-0"><p className="truncate text-sm font-bold text-slate-900 sm:text-base">أهلاً بك، {fullName}</p><p className="truncate text-[11px] text-slate-500 sm:text-xs">{roleName}</p></div>
           </div>
-          <button
-            type="button"
-            onClick={() => void logOut()}
-            disabled={loggingOut}
-            className="flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-600 hover:bg-slate-50 disabled:opacity-60"
-          >
-            {loggingOut ? <Loader2 size={17} className="animate-spin" /> : <LogOut size={17} />}
-            <span>تسجيل الخروج</span>
+          <button type="button" onClick={() => void logOut()} disabled={loggingOut} className="flex h-11 shrink-0 items-center gap-2 rounded-lg border border-slate-200 px-2.5 text-sm text-slate-600 hover:bg-slate-50 disabled:opacity-60 sm:px-3">
+            {loggingOut ? <Loader2 size={17} className="animate-spin" /> : <LogOut size={17} />}<span className="hidden sm:inline">تسجيل الخروج</span>
           </button>
         </header>
-        <main className="p-6">{children}</main>
+        <main className="min-w-0 p-3 sm:p-6">{children}</main>
       </div>
     </div>
   );

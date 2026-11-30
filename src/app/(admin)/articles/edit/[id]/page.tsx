@@ -75,7 +75,7 @@ export default async function EditArticlePage({
           id: article.id,
           title: article.title,
           slug: article.slug,
-          categoryId: article.category_id,
+          categoryId: article.category_id ?? "",
           status: article.status,
           isBreaking: article.is_breaking,
           breakingExpiresAt: toLocalInput(article.breaking_expires_at),

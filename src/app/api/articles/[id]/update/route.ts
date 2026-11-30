@@ -1,13 +1,14 @@
 import { NextResponse } from "next/server";
 import { requireStaff } from "@/lib/auth";
-import { toSiteContent, plainText, slugify, type ArticleRow, type ContentNode } from "@/lib/articles";
 import { redirectTo } from "@/lib/redirect";
 import { supabaseAdmin } from "@/lib/supabase-server";
+import { plainText, slugify, toSiteContent, type ArticleRow, type ContentNode } from "@/lib/articles";
+import { sanitizeArticleContent } from "@/lib/sanitize";
 
 const STATUSES = ["draft", "review", "scheduled", "published", "archived"] as const;
 
 /** نفس منطق الإدخال: نقبل مستند المحرر `{ type: "doc", content: [...] }` أو مصفوفة عقد. */
-function parseContent(raw: unknown, fallback: ContentNode[]): ContentNode[] {
+function parseContentWrapper(raw: unknown, fallback: ContentNode[]): ContentNode[] {
   const toNodes = (value: unknown): ContentNode[] => {
     if (Array.isArray(value)) return value as ContentNode[];
     if (value && typeof value === "object") {
@@ -65,12 +66,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   const { data: currentFull } = await admin.from("articles").select("content").eq("id", id).maybeSingle();
   const fallbackContent = (currentFull?.content ?? []) as ContentNode[];
-  const content = parseContent(form.get("content"), fallbackContent);
+  const content = parseContentWrapper(form.get("content"), fallbackContent);
 
   const slugInput = String(form.get("slug") ?? "").trim();
   const slug = slugInput ? slugify(slugInput) || row.slug : row.slug;
   const excerpt = excerptInput || plainText(content).slice(0, 180);
-  const siteContent = toSiteContent(content);
+  const siteContent = toSiteContent(sanitizeArticleContent(content) as ContentNode[]);
 
   // جدولة / نشر: لو وقت الجدولة عدى، ننشره فوراً؛ ولو خرج من الجدولة نمسح الموعد.
   const scheduledIso = scheduledAt ? new Date(scheduledAt).toISOString() : null;

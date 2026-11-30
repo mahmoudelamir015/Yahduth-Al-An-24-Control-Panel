@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { requireStaff } from "@/lib/auth";
 import { redirectTo } from "@/lib/redirect";
 import { supabaseAdmin } from "@/lib/supabase-server";
+import { sanitizeHtmlContent } from "@/lib/sanitize";
 
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -46,7 +47,7 @@ export async function GET(request: Request) {
     id: row.id,
     slug: row.slug,
     title: row.title,
-    content: row.content ?? "",
+    content: sanitizeHtmlContent(row.content ?? ""),
     is_published: row.is_published,
     updated_at: row.updated_at,
   }));
@@ -66,7 +67,7 @@ export async function POST(request: Request) {
   const id = String(form.get("id") ?? "").trim();
   const title = String(form.get("title") ?? "").trim();
   const slug = String(form.get("slug") ?? "").trim();
-  const content = String(form.get("content") ?? "");
+  const content = sanitizeHtmlContent(String(form.get("content") ?? ""));
   const isPublished = form.get("isPublished") === "on";
 
   if (!id) return NextResponse.json({ error: "معرّف الصفحة مطلوب" }, { status: 400 });

@@ -1,6 +1,6 @@
 import { supabaseAdmin } from "./supabase-server";
 
-export type ArticleStatus = "draft" | "review" | "scheduled" | "published" | "archived";
+export type ArticleStatus = "draft" | "review" | "scheduled" | "published" | "archived" | "trash";
 
 export const ARTICLE_STATUSES: { value: ArticleStatus; label: string }[] = [
   { value: "draft", label: "مسودة" },
@@ -8,6 +8,7 @@ export const ARTICLE_STATUSES: { value: ArticleStatus; label: string }[] = [
   { value: "scheduled", label: "مجدول" },
   { value: "published", label: "منشور" },
   { value: "archived", label: "مؤرشف" },
+  { value: "trash", label: "محذوف" },
 ];
 
 export interface CategoryRow {
@@ -33,7 +34,7 @@ export interface ArticleRow {
   content: ContentNode[];
   cover_image_url: string | null;
   cover_image_alt: string | null;
-  category_id: string;
+  category_id: string | null;
   status: ArticleStatus;
   published_at: string | null;
   scheduled_at: string | null;
@@ -62,7 +63,12 @@ export interface ListArticlesOptions {
 
 export async function listArticles({ authorId }: ListArticlesOptions = {}): Promise<ArticleRow[]> {
   const admin = supabaseAdmin();
-  let query = admin.from("articles").select(LIST_FIELDS).order("updated_at", { ascending: false }).limit(200);
+  let query = admin
+    .from("articles")
+    .select(LIST_FIELDS)
+    .not("status", "in", '(archived,trash)')
+    .order("updated_at", { ascending: false })
+    .limit(200);
   if (authorId) query = query.eq("author_id", authorId);
   const { data } = await query;
   return (data ?? []) as unknown as ArticleRow[];

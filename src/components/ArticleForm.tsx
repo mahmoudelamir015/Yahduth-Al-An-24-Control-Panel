@@ -152,8 +152,8 @@ export function ArticleForm({ mode, categories, initial, canPublish, canUpload, 
     event.preventDefault();
     setError(null);
 
-    // ملاحظة مهمة: الحقول مش متسجلة في الـ <form> بـ name=""، فـ FormData(element)
-    // بيرجع فاضي. لذلك الـ FormData بتتبني يدوياً من الـ state (السلوك الصح هنا).
+    // الـ FormData بتتبني يدوياً من الـ state. الحقول ليها name="" كمان عشان
+    // أدوات الـ QA/E2E تقدر تلاقيها بسهولة (المصدر يفضل الـ state مش الـ DOM).
 
     const plain = JSON.stringify(content);
     const isEmpty = !plain || plain.length < 60;
@@ -219,6 +219,8 @@ export function ArticleForm({ mode, categories, initial, canPublish, canUpload, 
       <div className="space-y-4">
         <div className="rounded-xl border border-slate-200 bg-white p-4">
           <input
+            name="title"
+            aria-label="عنوان المقال"
             value={title}
             onChange={(event) => setTitle(event.target.value)}
             placeholder="عنوان المقال…"
@@ -228,6 +230,8 @@ export function ArticleForm({ mode, categories, initial, canPublish, canUpload, 
           <div className="mt-2 flex items-center gap-2 text-xs text-slate-500" dir="ltr">
             <span className="shrink-0">/article/</span>
             <input
+              name="slug"
+              aria-label="الرابط المختصر"
               value={autoSlug}
               onChange={(event) => {
                 setSlugTouched(true);
@@ -262,6 +266,7 @@ export function ArticleForm({ mode, categories, initial, canPublish, canUpload, 
           <label htmlFor="excerpt" className={labelClass}>المقتطف (اختياري — لو سابه فاضي يتولد من المحتوى)</label>
           <textarea
             id="excerpt"
+            name="excerpt"
             value={excerpt}
             onChange={(event) => setExcerpt(event.target.value)}
             rows={3}
@@ -276,14 +281,14 @@ export function ArticleForm({ mode, categories, initial, canPublish, canUpload, 
           <h2 className="mb-3 text-sm font-bold text-slate-900">إعدادات المقال</h2>
 
           <label htmlFor="categoryId" className={labelClass}>القسم</label>
-          <select id="categoryId" value={categoryId} onChange={(event) => setCategoryId(event.target.value)} disabled={disabled || !canEditContent} className={inputClass}>
+          <select id="categoryId" name="categoryId" value={categoryId} onChange={(event) => setCategoryId(event.target.value)} disabled={disabled || !canEditContent} className={inputClass}>
             {categories.map((category) => (
               <option key={category.id} value={category.id}>{category.name}</option>
             ))}
           </select>
 
           <label htmlFor="status" className={`${labelClass} mt-3`}>الحالة</label>
-          <select id="status" value={status} onChange={(event) => setStatus(event.target.value)} className={inputClass}>
+          <select id="status" name="status" value={status} onChange={(event) => setStatus(event.target.value)} className={inputClass}>
             <option value="draft">مسودة</option>
             <option value="review">مراجعة</option>
             <option value="scheduled">مجدول</option>
@@ -295,7 +300,7 @@ export function ArticleForm({ mode, categories, initial, canPublish, canUpload, 
           {status === "scheduled" && (
             <>
               <label htmlFor="scheduledAt" className={`${labelClass} mt-3`}>وقت النشر المجدول</label>
-              <input id="scheduledAt" type="datetime-local" value={scheduledAt} onChange={(event) => setScheduledAt(event.target.value)} className={inputClass} />
+              <input id="scheduledAt" name="scheduledAt" type="datetime-local" value={scheduledAt} onChange={(event) => setScheduledAt(event.target.value)} className={inputClass} />
             </>
           )}
 
@@ -304,6 +309,7 @@ export function ArticleForm({ mode, categories, initial, canPublish, canUpload, 
               <span className="text-sm font-bold text-slate-800">خبر عاجل</span>
               <input
                 type="checkbox"
+                name="isBreaking"
                 checked={isBreaking}
                 onChange={(event) => setIsBreaking(event.target.checked)}
                 disabled={!canPublish}
@@ -313,7 +319,7 @@ export function ArticleForm({ mode, categories, initial, canPublish, canUpload, 
             {isBreaking && (
               <>
                 <label htmlFor="breakingExpiresAt" className={`${labelClass} mt-3`}>ينتهي العاجل في</label>
-                <input id="breakingExpiresAt" type="datetime-local" value={breakingExpiresAt} onChange={(event) => setBreakingExpiresAt(event.target.value)} className={inputClass} />
+                <input id="breakingExpiresAt" name="breakingExpiresAt" type="datetime-local" value={breakingExpiresAt} onChange={(event) => setBreakingExpiresAt(event.target.value)} className={inputClass} />
               </>
             )}
           </div>
@@ -357,6 +363,8 @@ export function ArticleForm({ mode, categories, initial, canPublish, canUpload, 
           />
           {coverImageUrl && (
             <input
+              name="coverImageAlt"
+              aria-label="وصف الصورة"
               value={coverImageAlt}
               onChange={(event) => setCoverImageAlt(event.target.value)}
               placeholder="وصف الصورة (alt)"
