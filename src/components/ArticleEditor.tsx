@@ -6,7 +6,7 @@ import StarterKit from "@tiptap/starter-kit";
 import LinkExtension from "@tiptap/extension-link";
 import Image from "@tiptap/extension-image";
 import Placeholder from "@tiptap/extension-placeholder";
-import imageCompression from "browser-image-compression";
+import { compressImage } from "@/lib/image-compression";
 import { Bold, Italic, Heading2, Heading3, List, ListOrdered, Quote, Link2, Undo2, Redo2, ImagePlus, Video, Loader2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
@@ -74,35 +74,6 @@ const VideoNode = Node.create({
     ];
   },
 });
-
-/**
- * ضغط الصورة قبل رفعها لـ Cloudinary — بيقلل الحجم 50-80% بدون تأثر بصري واضح.
- * النتيجة: رفع أسرع + استهلاك أقل لباقة Cloudinary.
- *
- * - maxSizeMB: 2 MB (Cloudinary free tier بيدعم لحد 10MB، بس 2MB كفاية لمحتوى مقال).
- * - maxWidthOrHeight: 1920px (كافية لمحتوى شاشة كاملة على معظم الأجهزة).
- * - useWebWorker: true (الضغط في thread منفصل عشان الـ UI ميتجمّدش).
- * - fileType: image/webp (كل المتصفحات الحديثة بتدعمه، Cloudinary بيحوّله تلقائياً).
- */
-async function compressImage(file: File): Promise<File> {
-  if (!file.type.startsWith("image/")) return file;
-  // فيديو: نتجاوز الضغط.
-  if (file.type.startsWith("video/")) return file;
-  try {
-    const compressed = await imageCompression(file, {
-      maxSizeMB: 2,
-      maxWidthOrHeight: 1920,
-      useWebWorker: true,
-      fileType: "image/webp",
-      initialQuality: 0.82,
-    });
-    return compressed;
-  } catch (error) {
-    // في حالة فشل الضغط (مثلاً صيغة غريبة) → نرجع الملف الأصلي بدون ضغط.
-    console.warn("[image-compression] failed, using original:", error);
-    return file;
-  }
-}
 
 async function uploadToCloudinary(file: File, resourceType: "image" | "video", articleId?: string) {
   // ✅ ضغط الصورة قبل التوقيع والرفع — بيقلل الـ bandwidth وبيسرّع العملية.

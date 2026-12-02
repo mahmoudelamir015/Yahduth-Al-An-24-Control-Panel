@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { LayoutDashboard, Users, Settings, Palette, LogOut, FileText, Mail, Newspaper, Loader2, Menu, X, Tags, Archive, Trash2, MessageSquare, Image as ImageIcon, ScrollText } from "lucide-react";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useAutoRefresh } from "@/components/use-auto-refresh";
 
 interface Props {
@@ -15,11 +15,46 @@ interface Props {
   children: React.ReactNode;
 }
 
+/**
+ * خريطة الـ counts لكل رابط في الـ sidebar.
+ * (الـ countKey موجود مباشرة في الـ links array تحت — مرجع للـ API keys).
+ */
+
 export function AdminShell({ fullName, avatarUrl, roleName, permissions, children }: Props) {
   const pathname = usePathname();
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  /**
+   * Counts للـ sidebar (عدد التعليقات المعلقة، عدد المسودات، إلخ).
+   * - undefined: لسه ماجبناش (الـ first paint).
+   * - Record: بنحدّثه كل 30 ثانية + لما المستخدم يعمل refresh للتاب.
+   * - null: فشل التحميل — بنخفي العداد بدل ما نعرض 0 (مش صحيح).
+   */
+  const [counts, setCounts] = useState<Record<string, number> | null | undefined>(undefined);
+
+  const loadCounts = useCallback(async () => {
+    try {
+      const response = await fetch("/api/sidebar-counts", { cache: "no-store" });
+      if (!response.ok) {
+        setCounts(null);
+        return;
+      }
+      const body = (await response.json().catch(() => null)) as { counts?: Record<string, number> } | null;
+      setCounts(body?.counts ?? null);
+    } catch {
+      setCounts(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    // أول paint: بنجيب الـ counts. الـ AdminShell بيظهر على كل صفحات اللوحة،
+    // فالـ fetch ده بيجيب data محدثة كل مرة المستخدم ينتقل.
+    void loadCounts();
+    // تحديث كل 30 ثانية.
+    const interval = window.setInterval(() => void loadCounts(), 30_000);
+    return () => window.clearInterval(interval);
+  }, [loadCounts]);
 
   // مزامنة: refresh عند الرجوع للتاب + كل 30 ثانية والتاب ظاهر.
   useAutoRefresh();
@@ -35,25 +70,26 @@ export function AdminShell({ fullName, avatarUrl, roleName, permissions, childre
   // القائمة على الموبايل بتتحمل أول ما المستخدم يدوس (مش من أول تحميل الصفحة).
 
   const links = [
-    { href: "/dashboard", label: "لوحة التحكم", icon: LayoutDashboard, show: true },
+    { href: "/dashboard", label: "لوحة التحكم", icon: LayoutDashboard, show: true, countKey: null },
     {
       href: "/articles",
       label: "المقالات",
       icon: Newspaper,
       show: permissions["articles.create"] || permissions["articles.edit"] || permissions["articles.publish"],
+      countKey: "drafts" as const,
     },
-    { href: "/categories", label: "الأقسام", icon: Tags, show: Boolean(permissions["categories.manage"] || roleName === "مدير عام" || roleName === "Super Admin") },
-    { href: "/articles/archived", label: "الأرشيف", icon: Archive, show: Boolean(permissions["archive.view"] || permissions["articles.edit"] || permissions["articles.publish"] || permissions["articles.delete"] || roleName === "مدير عام" || roleName === "Super Admin") },
-    { href: "/trash", label: "سلة المحذوفات", icon: Trash2, show: Boolean(permissions["trash.view"] || roleName === "مدير عام" || roleName === "Super Admin") },
-    { href: "/comments", label: "التعليقات", icon: MessageSquare, show: permissions["comments.moderate"] },
-    { href: "/newsletter", label: "النشرة البريدية", icon: Mail, show: permissions["newsletter.view"] },
-    { href: "/media", label: "مكتبة الوسائط", icon: ImageIcon, show: permissions["media.upload"] || permissions["media.delete"] },
-    { href: "/audit", label: "سجل العمليات", icon: ScrollText, show: permissions["audit.view"] },
-    { href: "/users", label: "الموظفون", icon: Users, show: permissions["users.manage"] },
-    { href: "/pages", label: "إدارة الصفحات", icon: FileText, show: permissions["pages.manage"] },
-    { href: "/messages", label: "رسائل اتصل بنا", icon: Mail, show: permissions["messages.manage"] },
-    { href: "/settings", label: "الإعدادات", icon: Settings, show: permissions["settings.manage"] },
-    { href: "/settings/appearance", label: "المظهر والألوان", icon: Palette, show: permissions["settings.manage"] },
+    { href: "/categories", label: "الأقسام", icon: Tags, show: Boolean(permissions["categories.manage"] || roleName === "مدير عام" || roleName === "Super Admin"), countKey: null },
+    { href: "/articles/archived", label: "الأرشيف", icon: Archive, show: Boolean(permissions["archive.view"] || permissions["articles.edit"] || permissions["articles.publish"] || permissions["articles.delete"] || roleName === "مدير عام" || roleName === "Super Admin"), countKey: "archived" as const },
+    { href: "/trash", label: "سلة المحذوفات", icon: Trash2, show: Boolean(permissions["trash.view"] || roleName === "مدير عام" || roleName === "Super Admin"), countKey: "trash" as const },
+    { href: "/comments", label: "التعليقات", icon: MessageSquare, show: permissions["comments.moderate"], countKey: "commentsPending" as const },
+    { href: "/newsletter", label: "النشرة البريدية", icon: Mail, show: permissions["newsletter.view"], countKey: "newsletter" as const },
+    { href: "/media", label: "مكتبة الوسائط", icon: ImageIcon, show: permissions["media.upload"] || permissions["media.delete"], countKey: "media" as const },
+    { href: "/audit", label: "سجل العمليات", icon: ScrollText, show: permissions["audit.view"], countKey: null },
+    { href: "/users", label: "الموظفون", icon: Users, show: permissions["users.manage"], countKey: null },
+    { href: "/pages", label: "إدارة الصفحات", icon: FileText, show: permissions["pages.manage"], countKey: null },
+    { href: "/messages", label: "رسائل اتصل بنا", icon: Mail, show: permissions["messages.manage"], countKey: "messages" as const },
+    { href: "/settings", label: "الإعدادات", icon: Settings, show: permissions["settings.manage"], countKey: null },
+    { href: "/settings/appearance", label: "المظهر والألوان", icon: Palette, show: permissions["settings.manage"], countKey: null },
   ];
 
   /**
@@ -86,11 +122,28 @@ export function AdminShell({ fullName, avatarUrl, roleName, permissions, childre
           <button type="button" aria-label="إغلاق القائمة" onClick={() => setSidebarOpen(false)} className="flex h-11 w-11 items-center justify-center rounded-full text-slate-600 hover:bg-slate-100 lg:hidden"><X size={22} /></button>
         </div>
         <nav className="h-[calc(100dvh-5rem)] space-y-1 overflow-y-auto p-3 lg:h-auto">
-          {links.filter((link) => link.show).map(({ href, label, icon: Icon }) => {
+          {links.filter((link) => link.show).map(({ href, label, icon: Icon, countKey }) => {
             const active = pathname === href || pathname.startsWith(`${href}/`);
+            // بنجيب الـ count من الـ map: لو مش موجود أو <= 0 → نخفيه.
+            const count = countKey && counts && counts[countKey] > 0 ? counts[countKey] : null;
             return (
-              <Link key={href} href={href} onClick={() => setSidebarOpen(false)} className={`flex min-h-11 items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium ${active ? "bg-red-50 text-red-700" : "text-slate-700 hover:bg-red-50 hover:text-red-700"}`}>
-                <Icon size={19} className="shrink-0" /><span>{label}</span>
+              <Link
+                key={href}
+                href={href}
+                onClick={() => setSidebarOpen(false)}
+                className={`flex min-h-11 items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium ${active ? "bg-red-50 text-red-700" : "text-slate-700 hover:bg-red-50 hover:text-red-700"}`}
+              >
+                <Icon size={19} className="shrink-0" />
+                <span className="flex-1 truncate">{label}</span>
+                {count !== null && (
+                  <span
+                    aria-label={`${count} ${label}`}
+                    className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-extrabold tabular-nums ${active ? "bg-red-700 text-white" : "bg-slate-100 text-slate-600"
+                      }`}
+                  >
+                    {count > 99 ? "99+" : count}
+                  </span>
+                )}
               </Link>
             );
           })}

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, CloudUpload, ImagePlus, Loader2, Trash2, Eye, Save } from "lucide-react";
 import { ArticleEditor, type AutosaveSnapshot, type UploadedMedia } from "@/components/ArticleEditor";
+import { compressImage } from "@/lib/image-compression";
 
 export interface ArticleFormCategory {
   id: string;
@@ -189,6 +190,10 @@ export function ArticleForm({ mode, categories, initial, canPublish, canUpload, 
     setCoverBusy(true);
     setError(null);
     try {
+      // ✅ ضغط الصورة البارزة قبل التوقيع والرفع — نفس منطق صور المحتوى.
+      // الفوائد: رفع أسرع، LCP أحسن على الموقع العام، استهالك أقل لباقة Cloudinary.
+      // لو الضغط فشل (صيغة غريبة) → نكمّل بالملف الأصلي من غير ما الـ upload يقع.
+      const compressed = await compressImage(file);
       const signResponse = await fetch("/api/cloudinary/sign", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -198,7 +203,10 @@ export function ArticleForm({ mode, categories, initial, canPublish, canUpload, 
       if (!signResponse.ok) throw new Error(sign.error || "تعذر توقيع الرفع");
 
       const form = new FormData();
-      form.append("file", file);
+      // بنرفع الملف المضغوط (WebP لو ضغطناه) عشان نبعت أصغر حجم ممكن.
+      // الاسم اللي بنرفعه هو اسم الـ compressed file (ممكن يكون .webp بدل الأصلي).
+      const coverFileName = compressed.name || file.name;
+      form.append("file", compressed, coverFileName);
       form.append("api_key", sign.apiKey);
       form.append("timestamp", String(sign.timestamp));
       form.append("folder", sign.folder);
