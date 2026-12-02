@@ -17,6 +17,8 @@ export interface StaffRow {
   id: string;
   email: string;
   full_name: string | null;
+  /** رقم الموبايل بصيغة E.164 (migration 0032) — أساس الدخول بالرقم. */
+  phone: string | null;
   status: string;
   role_id: string | null;
   created_at: string;
@@ -85,7 +87,7 @@ export async function listStaff(): Promise<StaffRow[]> {
   const admin = supabaseAdmin();
   const { data, error } = await admin
     .from("profiles")
-    .select("id, email, full_name, status, role_id, created_at, roles(name, slug)")
+    .select("id, email, full_name, phone, status, role_id, created_at, roles(name, slug)")
     .order("created_at", { ascending: true });
   if (error) return [];
   return (data ?? []) as unknown as StaffRow[];
@@ -95,7 +97,7 @@ export async function getStaffRow(userId: string): Promise<StaffRow | null> {
   const admin = supabaseAdmin();
   const { data } = await admin
     .from("profiles")
-    .select("id, email, full_name, status, role_id, created_at, roles(name, slug)")
+    .select("id, email, full_name, phone, status, role_id, created_at, roles(name, slug)")
     .eq("id", userId)
     .maybeSingle();
   return (data as unknown as StaffRow | null) ?? null;
@@ -144,26 +146,6 @@ export async function applyUserPermissions({ userId, roleId, selected }: ApplyPe
     if (insertError) throw new Error(insertError.message);
   }
 
-  return rows.length;
-}
-
-export async function applyDirectUserPermissions(userId: string, selected: readonly string[]) {
-  const admin = supabaseAdmin();
-  const { data: permissions, error: readError } = await admin.from("permissions").select("id,slug");
-  if (readError) throw new Error(readError.message);
-
-  const allowedSlugs = new Set(ALL_PERMISSIONS.map((permission) => permission.slug));
-  const selectedSet = new Set(selected);
-  const rows = ((permissions ?? []) as PermissionRow[])
-    .filter((permission) => allowedSlugs.has(permission.slug) && selectedSet.has(permission.slug))
-    .map((permission) => ({ user_id: userId, permission_id: permission.id, granted: true }));
-
-  const { error: deleteError } = await admin.from("user_permissions").delete().eq("user_id", userId);
-  if (deleteError) throw new Error(deleteError.message);
-  if (rows.length === 0) return 0;
-
-  const { error: insertError } = await admin.from("user_permissions").insert(rows);
-  if (insertError) throw new Error(insertError.message);
   return rows.length;
 }
 

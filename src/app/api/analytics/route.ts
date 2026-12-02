@@ -8,7 +8,7 @@ import { supabaseAdmin } from "@/lib/supabase-server";
  */
 export async function GET() {
   const staff = await requireStaff();
-  if (!staff.permissions["analytics.view"] && !staff.isSuperAdmin) {
+  if (!staff.permissions["analytics.view"]) {
     return NextResponse.json({ error: "غير مصرح" }, { status: 403 });
   }
 

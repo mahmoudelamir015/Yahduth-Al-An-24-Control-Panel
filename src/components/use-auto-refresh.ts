@@ -25,7 +25,7 @@ export function useAutoRefresh() {
     };
     const supabase = supabaseBrowser();
     let channel = supabase.channel("admin-live-data");
-    const tables = ["articles", "categories", "site_settings", "comments", "newsletter_subscribers", "media", "contact_messages", "audit_logs"];
+    const tables = ["articles", "categories", "site_settings", "comments", "media", "contact_messages", "audit_logs"];
     for (const table of tables) {
       channel = channel.on("postgres_changes", { event: "*", schema: "public", table }, refresh);
     }

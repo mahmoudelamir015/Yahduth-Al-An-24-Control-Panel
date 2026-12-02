@@ -11,7 +11,7 @@ import { supabaseAdmin } from "@/lib/supabase-server";
  * - بنستخدم count: "exact" + head: true عشان PostgREST يرجّع count فقط بدون rows.
  * - بنفلتر بالـ permission: لو المستخدم مش شايف التعليقات، مانجيبش الـ count بتاعها.
  *
- * الاستجابة: { counts: { articles: number, drafts: number, comments: number, archived: number, newsletter: number, media: number, messages: number, trash: number } }
+ * الاستجابة: { counts: { articles: number, drafts: number, comments: number, archived: number, media: number, messages: number, trash: number } }
  *
  * ملاحظة: Route handler بيمشي على Node runtime (Edge مفيش supabaseAdmin)، والـ
  * data بيتحدّث لما المستخدم يعمل refresh للـ sidebar.
@@ -60,11 +60,6 @@ export async function GET() {
   // التعليقات في المراجعة (pending).
   if (staff.permissions["comments.moderate"]) {
     queries.commentsPending = wrap(admin.from("comments").select("id", { count: "exact", head: true }).eq("status", "pending"));
-  }
-
-  // النشرة البريدية (عدد المشتركين النشطين).
-  if (staff.permissions["newsletter.view"]) {
-    queries.newsletter = wrap(admin.from("newsletter_subscribers").select("id", { count: "exact", head: true }).eq("status", "subscribed"));
   }
 
   // الوسائط.

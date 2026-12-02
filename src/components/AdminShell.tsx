@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { LayoutDashboard, Users, UserCircle, Settings, Palette, LogOut, FileText, Mail, Newspaper, Loader2, Menu, X, Tags, Archive, Trash2, MessageSquare, Image as ImageIcon, ScrollText } from "lucide-react";
+import { LayoutDashboard, Users, Settings, Palette, LogOut, FileText, Mail, Newspaper, Loader2, Menu, X, Tags, Archive, Trash2, MessageSquare, Image as ImageIcon, ScrollText } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { useAutoRefresh } from "@/components/use-auto-refresh";
@@ -12,6 +12,8 @@ interface Props {
   avatarUrl: string | null;
   roleName: string;
   permissions: Record<string, boolean>;
+  /** لوجو اللوحة المخصص (أو الافتراضي) — جاي من السيرفر. */
+  panelLogo: string;
   children: React.ReactNode;
 }
 
@@ -20,7 +22,7 @@ interface Props {
  * (الـ countKey موجود مباشرة في الـ links array تحت — مرجع للـ API keys).
  */
 
-export function AdminShell({ fullName, avatarUrl, roleName, permissions, children }: Props) {
+export function AdminShell({ fullName, avatarUrl, roleName, permissions, panelLogo, children }: Props) {
   const pathname = usePathname();
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState<string | null>(null);
@@ -71,7 +73,6 @@ export function AdminShell({ fullName, avatarUrl, roleName, permissions, childre
 
   const links = [
     { href: "/dashboard", label: "لوحة التحكم", icon: LayoutDashboard, show: true, countKey: null },
-    { href: "/account", label: "حسابي", icon: UserCircle, show: true, countKey: null },
     {
       href: "/articles",
       label: "المقالات",
@@ -79,19 +80,17 @@ export function AdminShell({ fullName, avatarUrl, roleName, permissions, childre
       show: permissions["articles.create"] || permissions["articles.edit"] || permissions["articles.publish"],
       countKey: "drafts" as const,
     },
-    { href: "/categories", label: "الأقسام", icon: Tags, show: Boolean(permissions["categories.manage"] || permissions["categories.create"] || permissions["categories.edit"] || permissions["categories.delete"] || roleName === "مدير عام" || roleName === "Super Admin"), countKey: null },
+    { href: "/categories", label: "الأقسام", icon: Tags, show: Boolean(permissions["categories.manage"] || roleName === "مدير عام" || roleName === "Super Admin"), countKey: null },
     { href: "/articles/archived", label: "الأرشيف", icon: Archive, show: Boolean(permissions["archive.view"] || permissions["articles.edit"] || permissions["articles.publish"] || permissions["articles.delete"] || roleName === "مدير عام" || roleName === "Super Admin"), countKey: "archived" as const },
     { href: "/trash", label: "سلة المحذوفات", icon: Trash2, show: Boolean(permissions["trash.view"] || roleName === "مدير عام" || roleName === "Super Admin"), countKey: "trash" as const },
     { href: "/comments", label: "التعليقات", icon: MessageSquare, show: permissions["comments.moderate"], countKey: "commentsPending" as const },
-    { href: "/newsletter", label: "النشرة البريدية", icon: Mail, show: permissions["newsletter.view"], countKey: "newsletter" as const },
-    { href: "/media", label: "مكتبة الوسائط", icon: ImageIcon, show: permissions["media.upload"] || permissions["media.manage"] || permissions["media.delete"] || roleName === "مدير عام" || roleName === "Super Admin", countKey: "media" as const },
+    { href: "/media", label: "مكتبة الوسائط", icon: ImageIcon, show: permissions["media.upload"] || permissions["media.delete"], countKey: "media" as const },
     { href: "/audit", label: "سجل العمليات", icon: ScrollText, show: permissions["audit.view"], countKey: null },
     { href: "/users", label: "الموظفون", icon: Users, show: permissions["users.manage"], countKey: null },
     { href: "/pages", label: "إدارة الصفحات", icon: FileText, show: permissions["pages.manage"], countKey: null },
     { href: "/messages", label: "رسائل اتصل بنا", icon: Mail, show: permissions["messages.manage"], countKey: "messages" as const },
-    { href: "/settings", label: "الإعدادات", icon: Settings, show: permissions["settings.manage"] || permissions["settings.site"] || permissions["settings.maintenance"] || permissions["settings.appearance"], countKey: null },
-    { href: "/editorial-board", label: "هيئة التحرير", icon: Users, show: permissions["settings.manage"] || permissions["manage_editorial_board"] || roleName === "مدير عام" || roleName === "Super Admin", countKey: null },
-    { href: "/settings/appearance", label: "المظهر والألوان", icon: Palette, show: permissions["settings.manage"] || permissions["settings.appearance"], countKey: null },
+    { href: "/settings", label: "الإعدادات", icon: Settings, show: permissions["settings.manage"], countKey: null },
+    { href: "/settings/appearance", label: "المظهر والألوان", icon: Palette, show: permissions["settings.manage"], countKey: null },
   ];
 
   /**
@@ -120,7 +119,7 @@ export function AdminShell({ fullName, avatarUrl, roleName, permissions, childre
       )}
       <aside id="admin-sidebar" className={`glass-strong fixed right-0 top-0 z-50 h-dvh w-[17rem] max-w-[82vw] border-l border-white/50 shadow-xl transition-transform duration-300 lg:z-40 lg:w-64 lg:translate-x-0 lg:shadow-none ${sidebarOpen ? "translate-x-0" : "translate-x-full"}`}>
         <div className="flex h-20 items-center justify-between border-b border-slate-200 px-4 lg:h-32 lg:justify-center">
-          <Image src="/logo-new.png" alt="لوجو يحدث الآن 24" width={1360} height={768} className="h-auto w-40 mix-blend-multiply lg:w-52" priority />
+          <Image src={panelLogo} alt="لوجو يحدث الآن 24" width={1360} height={768} unoptimized className="h-auto w-40 mix-blend-multiply lg:w-52" priority />
           <button type="button" aria-label="إغلاق القائمة" onClick={() => setSidebarOpen(false)} className="flex h-11 w-11 items-center justify-center rounded-full text-slate-600 hover:bg-slate-100 lg:hidden"><X size={22} /></button>
         </div>
         <nav className="h-[calc(100dvh-5rem)] space-y-1 overflow-y-auto p-3 lg:h-auto">

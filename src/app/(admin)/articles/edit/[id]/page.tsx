@@ -35,9 +35,6 @@ export default async function EditArticlePage({
 
   const categories = await listCategories();
   const canPublish = Boolean(staff.permissions["articles.publish"]);
-  const canSchedule = Boolean(staff.permissions["articles.schedule"] || canPublish);
-  const canArchive = Boolean(staff.permissions["articles.archive"] || canPublish);
-  const canFeature = Boolean(staff.permissions["articles.feature"] || canPublish);
   const canUpload = Boolean(staff.permissions["media.upload"] || staff.permissions["articles.edit"] || staff.permissions["articles.create"]);
 
   return (
@@ -87,13 +84,9 @@ export default async function EditArticlePage({
           coverImageAlt: article.cover_image_alt ?? "",
           imageCaption: (article as { image_caption?: string | null }).image_caption ?? "",
           isHeadline: (article as { is_headline?: boolean }).is_headline ?? false,
-          excerpt: article.excerpt ?? "",
           content: article.content,
         }}
         canPublish={canPublish}
-        canSchedule={canSchedule}
-        canArchive={canArchive}
-        canFeature={canFeature}
         canUpload={canUpload}
         canEditContent={canEditAny || isOwner}
       />

@@ -6,7 +6,7 @@ import { notifyPublicRevalidation } from "@/lib/revalidate";
 
 export async function GET() {
   const staff = await requireStaff();
-  if (!staff.permissions["categories.manage"] && !staff.permissions["categories.create"] && !staff.permissions["categories.edit"] && !staff.permissions["categories.delete"] && !staff.isSuperAdmin) {
+  if (!staff.permissions["categories.manage"] && !staff.isSuperAdmin) {
     return NextResponse.json({ error: "غير مصرح بإدارة الأقسام" }, { status: 403 });
   }
 
@@ -22,7 +22,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   const staff = await requireStaff();
-  if (!staff.permissions["categories.manage"] && !staff.permissions["categories.create"] && !staff.isSuperAdmin) {
+  if (!staff.permissions["categories.manage"] && !staff.isSuperAdmin) {
     return NextResponse.json({ error: "غير مصرح بإدارة الأقسام" }, { status: 403 });
   }
 
@@ -41,6 +41,6 @@ export async function POST(request: Request) {
 
   await logAudit({ actor: { id: staff.user.id }, action: "category.create", targetTable: "categories", targetId: data.id, newData: data, request });
   // إنشاء قسم: الـ nav ومشاهدات الصفحة الرئيسية ممكن تحتاج تحديث لو في قسم ظاهر في الـ nav.
-  await notifyPublicRevalidation({ paths: ["/"], tags: ["articles"] });
+  await notifyPublicRevalidation({ paths: ["/"], tags: ["articles", "categories"] });
   return NextResponse.json({ category: data }, { status: 201 });
 }

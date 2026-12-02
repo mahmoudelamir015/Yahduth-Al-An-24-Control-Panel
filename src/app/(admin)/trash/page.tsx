@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { AdminBreadcrumbs } from "@/components/AdminBreadcrumbs";
 import { TrashActions, type TrashedArticle } from "@/components/TrashActions";
+import { BulkActionBar } from "@/components/bulk/BulkActionBar";
 import { requireStaff } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase-server";
 
@@ -15,7 +16,7 @@ export default async function TrashPage() {
     .range(0, 19);
 
   return (
-    <section className="space-y-5">
+    <section className="space-y-5 pb-20">
       <AdminBreadcrumbs />
       <header>
         <h1 className="page-title">سلة المحذوفات</h1>
@@ -31,6 +32,7 @@ export default async function TrashPage() {
       ) : (
         <TrashActions articles={(data ?? []) as TrashedArticle[]} />
       )}
+      <BulkActionBar entity="articles" entityLabel="مقال" actions={[{ id: "restore", label: "استرجاع للأرشيف" }]} />
     </section>
   );
 }

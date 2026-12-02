@@ -10,7 +10,7 @@ import { logAudit } from "@/lib/audit";
  */
 export async function POST(request: Request) {
   const staff = await requireStaff();
-  if (!staff.permissions["media.delete"] && !staff.permissions["media.manage"] && !staff.isSuperAdmin) {
+  if (!staff.permissions["media.delete"]) {
     return NextResponse.json({ error: "ليس لديك صلاحية حذف الوسائط (media.delete)" }, { status: 403 });
   }
 

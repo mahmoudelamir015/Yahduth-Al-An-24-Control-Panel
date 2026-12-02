@@ -4,7 +4,6 @@ import dynamic from "next/dynamic";
 
 type DailyPoint = { date: string; views: number };
 type CategoryPoint = { name: string; value: number };
-type TrafficSource = { source: string; views: number };
 
 /**
  * تحميل Recharts عند الطلب فقط (client-side) — المكتبة ثقيلة (~100kB) ومش
@@ -20,6 +19,6 @@ const AnalyticsChartsInner = dynamic(() => import("./AnalyticsCharts").then((mod
   ),
 });
 
-export function AnalyticsChartsLazy({ dailyViews, categories, trafficSources }: { dailyViews: DailyPoint[]; categories: CategoryPoint[]; trafficSources: TrafficSource[] }) {
-  return <AnalyticsChartsInner dailyViews={dailyViews} categories={categories} trafficSources={trafficSources} />;
+export function AnalyticsChartsLazy({ dailyViews, categories }: { dailyViews: DailyPoint[]; categories: CategoryPoint[] }) {
+  return <AnalyticsChartsInner dailyViews={dailyViews} categories={categories} />;
 }

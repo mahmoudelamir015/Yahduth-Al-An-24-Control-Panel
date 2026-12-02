@@ -316,3 +316,47 @@ textarea.field {
     background: rgba(255, 255, 255, 0.8);
   }
 }
+
+/* ---------- الجداول على الموبايل: كل صف يبقى كارت ----------
+ * الشاشات الصغيرة (أقل من 640px): بنخفي رأس الجدول وبنحوّل كل صف لكارت
+ * مستقل، فمفيش تمرير أفقي جوه الجداول ولا على مستوى الصفحة.
+ * الخلية اللي فيها checkbox التحديد بتقف في سطر لوحدها فوق بيانات الكارت.
+ */
+@media (max-width: 639px) {
+  .glass-table {
+    min-width: 0 !important;
+    display: block;
+    font-size: 0.875rem;
+  }
+  .glass-table thead {
+    display: none;
+  }
+  .glass-table tbody {
+    display: block;
+  }
+  .glass-table tbody tr {
+    display: block;
+    margin-bottom: 0.75rem;
+    padding: 0.75rem 0.9rem;
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    border-radius: 0.75rem;
+    background: #ffffff;
+  }
+  .glass-table tbody td {
+    display: block;
+    padding: 0.3rem 0;
+    border-top: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .glass-table tbody td:first-child {
+    padding-bottom: 0.5rem;
+  }
+  .glass-table tbody td[colspan] {
+    text-align: center;
+  }
+  /* الأزرار داخل الكارت تفضل في سطر واحد قابل للالتفاف */
+  .glass-table tbody td > div {
+    flex-wrap: wrap;
+  }
+}

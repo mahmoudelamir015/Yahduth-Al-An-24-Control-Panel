@@ -9,7 +9,6 @@ import Placeholder from "@tiptap/extension-placeholder";
 import { compressImage } from "@/lib/image-compression";
 import { Bold, Italic, Heading2, Heading3, List, ListOrdered, Quote, Link2, Undo2, Redo2, ImagePlus, Video, Loader2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { MediaPicker, type PickableMedia } from "@/components/MediaPicker";
 
 export interface UploadedMedia {
   url: string;
@@ -137,7 +136,7 @@ function ToolbarButton({ onClick, active, disabled, label, children }: { onClick
   );
 }
 
-function Toolbar({ editor, canUpload, onPick, busy, onSelectMedia }: { editor: Editor; canUpload: boolean; onPick: (type: "image" | "video") => void; busy: boolean; onSelectMedia: (media: PickableMedia) => void }) {
+function Toolbar({ editor, canUpload, onPick, busy }: { editor: Editor; canUpload: boolean; onPick: (type: "image" | "video") => void; busy: boolean }) {
   function setLink() {
     const previous = editor.getAttributes("link").href as string | undefined;
     const url = window.prompt("رابط:", previous ?? "https://");
@@ -171,7 +170,6 @@ function Toolbar({ editor, canUpload, onPick, busy, onSelectMedia }: { editor: E
         <ToolbarButton label="رفع فيديو" onClick={() => onPick("video")} disabled={!canUpload || busy}>
           {busy ? <Loader2 size={17} className="animate-spin" /> : <Video size={17} />}
         </ToolbarButton>
-        <MediaPicker resourceType="image" onSelect={onSelectMedia} />
       </span>
     </div>
   );
@@ -338,10 +336,7 @@ export function ArticleEditor({ initialContent, onChange, articleId, onMediaUplo
 
   return (
     <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-      {editor && <Toolbar editor={editor} canUpload={canUpload} busy={busy} onPick={(type) => { pickTypeRef.current = type; fileRef.current?.click(); }} onSelectMedia={(media) => {
-        editor.chain().focus().setImage({ src: media.url, alt: media.alt_text ?? "" }).run();
-        onMediaUploaded?.({ url: media.url, publicId: null, resourceType: "image", mediaId: media.id });
-      }} />}
+      {editor && <Toolbar editor={editor} canUpload={canUpload} busy={busy} onPick={(type) => { pickTypeRef.current = type; fileRef.current?.click(); }} />}
       <input
         ref={fileRef}
         type="file"

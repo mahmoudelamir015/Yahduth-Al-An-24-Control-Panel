@@ -1,95 +1,139 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { Pencil, Plus, Trash2, X } from "lucide-react";
+import { Plus, Save, Trash2 } from "lucide-react";
 
 export interface EditorialMember {
   id: string;
   name: string;
   position: string;
-  bio: string | null;
-  avatar_url: string | null;
-  display_order: number;
-  is_active: boolean;
+  bio: string;
 }
 
-const emptyMember = { name: "", position: "", bio: "", avatar_url: "", display_order: 0, is_active: true };
+type Status = { kind: "idle" } | { kind: "saving" } | { kind: "ok"; message: string } | { kind: "error"; message: string };
 
-export function EditorialBoardManager({ members }: { members: EditorialMember[] }) {
-  const router = useRouter();
-  const [editing, setEditing] = useState<EditorialMember | null>(null);
-  const [form, setForm] = useState(emptyMember);
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
+const inputClass =
+  "mt-1 block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-red-400";
 
-  function startEdit(member: EditorialMember) {
-    setEditing(member);
-    setForm({ name: member.name, position: member.position, bio: member.bio ?? "", avatar_url: member.avatar_url ?? "", display_order: member.display_order, is_active: member.is_active });
-  }
+/** إدارة هيئة التحرير: إضافة/تعديل/حذف أعضاء وحفظهم في site_settings.editorial_board. */
+export function EditorialBoardManager({ initial }: { initial: EditorialMember[] }) {
+  const [members, setMembers] = useState<EditorialMember[]>(initial);
+  const [status, setStatus] = useState<Status>({ kind: "idle" });
 
-  function reset() {
-    setEditing(null);
-    setForm(emptyMember);
-  }
+  const update = (id: string, patch: Partial<EditorialMember>) => {
+    setMembers((current) => current.map((member) => (member.id === id ? { ...member, ...patch } : member)));
+  };
 
-  async function save(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setBusy(true);
-    setMessage("");
-    try {
-      const response = await fetch(editing ? `/api/editorial-board/${editing.id}` : "/api/editorial-board", {
-        method: editing ? "PATCH" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error ?? "تعذر حفظ العضو.");
-      reset();
-      router.refresh();
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "تعذر حفظ العضو.");
-    } finally {
-      setBusy(false);
+  const addMember = () => {
+    setMembers((current) => [
+      ...current,
+      { id: `new-${Date.now().toString(36)}-${current.length}`, name: "", position: "", bio: "" },
+    ]);
+  };
+
+  const removeMember = (id: string) => {
+    setMembers((current) => current.filter((member) => member.id !== id));
+  };
+
+  async function save() {
+    const cleaned = members.map((member) => ({
+      id: member.id.startsWith("new-") ? "" : member.id,
+      name: member.name.trim(),
+      position: member.position.trim(),
+      bio: member.bio.trim(),
+    }));
+    if (cleaned.some((member) => !member.name || !member.position)) {
+      setStatus({ kind: "error", message: "كل عضو لازم يكون له اسم ووظيفة." });
+      return;
     }
-  }
-
-  async function remove(member: EditorialMember) {
-    if (!window.confirm(`حذف ${member.name} من هيئة التحرير؟`)) return;
-    setBusy(true);
-    setMessage("");
+    setStatus({ kind: "saving" });
     try {
-      const response = await fetch(`/api/editorial-board/${member.id}`, { method: "DELETE" });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error ?? "تعذر حذف العضو.");
-      router.refresh();
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "تعذر حذف العضو.");
-    } finally {
-      setBusy(false);
+      const response = await fetch("/api/settings/editorial-board", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ members: cleaned }),
+      });
+      const payload = (await response.json().catch(() => null)) as { error?: string; members?: EditorialMember[] } | null;
+      if (!response.ok) {
+        setStatus({ kind: "error", message: payload?.error ?? "تعذر حفظ هيئة التحرير." });
+        return;
+      }
+      if (Array.isArray(payload?.members)) setMembers(payload.members);
+      setStatus({ kind: "ok", message: "تم الحفظ وظهر التعديل على الموقع." });
+    } catch {
+      setStatus({ kind: "error", message: "تعذر الاتصال بالسيرفر." });
     }
   }
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
-      <div className="space-y-3">
-        {message && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{message}</p>}
-        {members.map((member) => <article key={member.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4">
-          <div className="min-w-0"><p className="font-bold text-slate-900">{member.name}</p><p className="text-sm text-slate-600">{member.position} · الترتيب {member.display_order}</p><p className="text-xs text-slate-500">{member.is_active ? "ظاهر للزوار" : "مخفي"}</p></div>
-          <div className="flex gap-2"><button type="button" title="تعديل" aria-label={`تعديل ${member.name}`} onClick={() => startEdit(member)} className="btn btn-glass h-9 min-h-9 px-3"><Pencil size={15} /></button><button type="button" title="حذف" aria-label={`حذف ${member.name}`} disabled={busy} onClick={() => void remove(member)} className="btn btn-danger h-9 min-h-9 px-3"><Trash2 size={15} /></button></div>
-        </article>)}
-        {members.length === 0 && <p className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">لا يوجد أعضاء مضافون.</p>}
+    <div className="rounded-xl border border-slate-200 bg-white p-5">
+      <div className="mb-4">
+        <h2 className="font-bold text-slate-900">هيئة التحرير</h2>
+        <p className="mt-1 text-sm text-slate-500">
+          الأسماء بتظهر في شريط أعلى الموقع العام. الترتيب هنا هو ترتيب الظهور، ولو القائمة فاضية الشريط بيختفي.
+        </p>
       </div>
-      <form onSubmit={save} className="h-fit space-y-3 rounded-xl border border-slate-200 bg-white p-4">
-        <div className="flex items-center justify-between"><h2 className="font-bold">{editing ? "تعديل عضو" : "عضو جديد"}</h2>{editing && <button type="button" title="إلغاء التعديل" aria-label="إلغاء التعديل" onClick={reset} className="btn btn-glass h-8 min-h-8 px-2"><X size={15} /></button>}</div>
-        <label className="block text-xs font-bold text-slate-600">الاسم<input required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} className="field mt-1" /></label>
-        <label className="block text-xs font-bold text-slate-600">المنصب<input required value={form.position} onChange={(event) => setForm({ ...form, position: event.target.value })} placeholder="رئيس التحرير" className="field mt-1" /></label>
-        <label className="block text-xs font-bold text-slate-600">نبذة<textarea value={form.bio} onChange={(event) => setForm({ ...form, bio: event.target.value })} className="field mt-1 min-h-20" /></label>
-        <label className="block text-xs font-bold text-slate-600">رابط الصورة<input type="url" dir="ltr" value={form.avatar_url} onChange={(event) => setForm({ ...form, avatar_url: event.target.value })} className="field mt-1" /></label>
-        <label className="block text-xs font-bold text-slate-600">ترتيب العرض<input type="number" value={form.display_order} onChange={(event) => setForm({ ...form, display_order: Number(event.target.value) })} className="field mt-1" /></label>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.is_active} onChange={(event) => setForm({ ...form, is_active: event.target.checked })} className="accent-red-700" />ظاهر للزوار</label>
-        <button type="submit" disabled={busy} className="btn btn-primary w-full"><Plus size={16} />{busy ? "جارٍ الحفظ…" : editing ? "حفظ التعديلات" : "إضافة عضو"}</button>
-      </form>
+
+      <div className="space-y-3">
+        {members.map((member, index) => (
+          <div key={member.id} className="rounded-lg border border-slate-200 p-3">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block text-sm font-bold text-slate-700">
+                الاسم
+                <input
+                  className={inputClass}
+                  value={member.name}
+                  maxLength={80}
+                  onChange={(event) => update(member.id, { name: event.target.value })}
+                  placeholder="مثال: محمد الأمين"
+                />
+              </label>
+              <label className="block text-sm font-bold text-slate-700">
+                الوظيفة
+                <input
+                  className={inputClass}
+                  value={member.position}
+                  maxLength={80}
+                  onChange={(event) => update(member.id, { position: event.target.value })}
+                  placeholder="مثال: مدير مكتب المحافظات"
+                />
+              </label>
+            </div>
+            <div className="mt-3 flex items-end justify-between gap-3">
+              <span className="text-xs text-slate-400">الترتيب: {index + 1}</span>
+              <button
+                type="button"
+                onClick={() => removeMember(member.id)}
+                className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-3 py-1.5 text-sm font-bold text-red-700 hover:bg-red-50"
+              >
+                <Trash2 size={15} aria-hidden /> حذف
+              </button>
+            </div>
+          </div>
+        ))}
+        {members.length === 0 && <p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-500">مفيش أعضاء حالياً.</p>}
+      </div>
+
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          onClick={addMember}
+          disabled={members.length >= 20}
+          className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-3 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+        >
+          <Plus size={16} aria-hidden /> إضافة عضو
+        </button>
+        <button
+          type="button"
+          onClick={() => void save()}
+          disabled={status.kind === "saving"}
+          className="inline-flex items-center gap-1 rounded-lg bg-red-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-60"
+        >
+          <Save size={16} aria-hidden /> {status.kind === "saving" ? "جارٍ الحفظ…" : "حفظ هيئة التحرير"}
+        </button>
+        {status.kind === "ok" && <span className="text-sm font-bold text-emerald-700">{status.message}</span>}
+        {status.kind === "error" && <span className="text-sm font-bold text-red-700">{status.message}</span>}
+      </div>
     </div>
   );
 }

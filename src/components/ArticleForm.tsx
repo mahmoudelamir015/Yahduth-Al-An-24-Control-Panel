@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, CloudUpload, ImagePlus, Loader2, Trash2, Eye, Save } from "lucide-react";
 import { ArticleEditor, type AutosaveSnapshot, type UploadedMedia } from "@/components/ArticleEditor";
-import { MediaPicker } from "@/components/MediaPicker";
 import { compressImage } from "@/lib/image-compression";
 
 export interface ArticleFormCategory {
@@ -25,7 +24,6 @@ export interface ArticleFormValues {
   coverImageAlt: string;
   imageCaption: string;
   isHeadline: boolean;
-  excerpt?: string;
   content: unknown;
 }
 
@@ -34,9 +32,6 @@ interface Props {
   categories: ArticleFormCategory[];
   initial: ArticleFormValues;
   canPublish: boolean;
-  canSchedule?: boolean;
-  canArchive?: boolean;
-  canFeature?: boolean;
   canUpload: boolean;
   canEditContent: boolean;
 }
@@ -87,7 +82,7 @@ function readableSummary(doc: unknown): string {
  */
 type SaveState = "idle" | "saving" | "saved" | "autosaved";
 
-export function ArticleForm({ mode, categories, initial, canPublish, canSchedule = canPublish, canArchive = canPublish, canFeature = canPublish, canUpload, canEditContent }: Props) {
+export function ArticleForm({ mode, categories, initial, canPublish, canUpload, canEditContent }: Props) {
   const [title, setTitle] = useState(initial.title);
   const [slug, setSlug] = useState(initial.slug);
   const [slugTouched, setSlugTouched] = useState(mode === "edit");
@@ -100,12 +95,7 @@ export function ArticleForm({ mode, categories, initial, canPublish, canSchedule
   const [coverImageAlt, setCoverImageAlt] = useState(initial.coverImageAlt);
   const [imageCaption, setImageCaption] = useState(initial.imageCaption);
   const [isHeadline, setIsHeadline] = useState(initial.isHeadline);
-  const [excerpt, setExcerpt] = useState(initial.excerpt ?? "");
-  const seoWarnings = [
-    title.trim().length > 60 ? "العنوان أطول من 60 حرفًا." : "",
-    !coverImageUrl ? "الصورة البارزة غير موجودة." : "",
-    !excerpt.trim() ? "الوصف (المقتطف) غير موجود؛ أضف وصفًا قبل النشر." : "",
-  ].filter(Boolean);
+  const [excerpt, setExcerpt] = useState("");
   /**
    * محتوى المحرر. دالة init عشان تتحسب مرة واحدة: سرّج التهيئة المستننية وهمية
    * كانت بتتحولا لـ undefined، و JSON.stringify(undefined) بيرجع undefined →
@@ -271,11 +261,8 @@ export function ArticleForm({ mode, categories, initial, canPublish, canSchedule
     if (!categoryId) return setError("اختر القسم");
     if (mode === "create" && isEmpty) return setError("المقال فاضي — اكتب المحتوى الأول");
     if (status === "published" && !canPublish) return setError("ليس لديك صلاحية النشر");
-    if (status === "scheduled" && !canSchedule) return setError("ليس لديك صلاحية جدولة المقالات");
-    if (status === "archived" && !canArchive) return setError("ليس لديك صلاحية أرشفة المقالات");
-    if ((isBreaking || isHeadline) && !canFeature) return setError("ليس لديك صلاحية تعيين عاجل أو مانشيت");
+    if (isBreaking && !canPublish) return setError("ليس لديك صلاحية تعيين خبر عاجل");
     if (status === "scheduled" && !scheduledAt) return setError("حدد وقت النشر للمقال المجدول");
-    if (status === "published" && seoWarnings.length > 0 && !window.confirm(`مراجعة SEO قبل النشر:\n${seoWarnings.map((warning) => `• ${warning}`).join("\n")}\n\nهل تريد النشر على أي حال؟`)) return;
 
     // ✅ Optimistic Save: نظهر "تم الحفظ" فوراً قبل ما نبدأ الـ fetch.
     setSaveState("saved");
@@ -311,9 +298,12 @@ export function ArticleForm({ mode, categories, initial, canPublish, canSchedule
         body: formData,
         headers: { Accept: "application/json" },
       });
-      const payload = await response.json().catch(() => null);
-      if (response.ok && typeof payload?.redirectUrl === "string") {
-        const target = new URL(payload.redirectUrl, window.location.origin);
+      // fetch بيتبع الـ 303 تلقائياً، فالرد الناجح بيوصل 200 لصفحة التعديل
+      // بدون هيدر Location. من غير الفحص ده الواجهة كانت بتعرض "تعذر حفظ
+      // المقال" رغم إن المقال اتحفظ فعلاً (المشكلة اللي المستخدم بيشوفها).
+      const location = response.headers.get("location") ?? (response.redirected ? response.url : null);
+      if (response.ok && location) {
+        const target = new URL(location, window.location.origin);
         if (target.pathname.startsWith("/articles/edit/")) {
           const next = target.pathname + target.search;
           if (next === window.location.pathname + window.location.search) router.refresh();
@@ -322,6 +312,7 @@ export function ArticleForm({ mode, categories, initial, canPublish, canSchedule
         }
       }
       // فشل: نرجّع الحالة ونعرض الخطأ.
+      const payload = await response.json().catch(() => null);
       setError(payload?.error ?? "تعذر حفظ المقال");
       setSaveState("idle");
       if (saveStateTimerRef.current) window.clearTimeout(saveStateTimerRef.current);
@@ -341,9 +332,6 @@ export function ArticleForm({ mode, categories, initial, canPublish, canSchedule
     isBreaking,
     isHeadline,
     canPublish,
-    canSchedule,
-    canArchive,
-    canFeature,
     scheduledAt,
     autoSlug,
     breakingExpiresAt,
@@ -351,7 +339,6 @@ export function ArticleForm({ mode, categories, initial, canPublish, canSchedule
     coverImageAlt,
     imageCaption,
     excerpt,
-    seoWarnings,
     initial.id,
     router,
   ]);
@@ -392,6 +379,7 @@ export function ArticleForm({ mode, categories, initial, canPublish, canSchedule
   };
 
   const disabled = !canEditContent;
+
   return (
     <form ref={formRef} onSubmit={submit} className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
       {showRestorePrompt && restoredContent !== null && (
@@ -450,7 +438,8 @@ export function ArticleForm({ mode, categories, initial, canPublish, canSchedule
           canUpload={canUpload}
           onMediaUploaded={(media: UploadedMedia & { mediaId?: string }) => {
             setMediaCount((count) => count + 1);
-            if (media.mediaId && !pendingMediaRef.current.includes(media.mediaId)) pendingMediaRef.current.push(media.mediaId);
+            // قبل أول حفظ: نخزن الـ id ونربطه لما المقال يتعمل.
+            if (!articleId && media.mediaId) pendingMediaRef.current.push(media.mediaId);
           }}
           onUploadError={setError}
           onAutosave={handleAutosave}
@@ -471,10 +460,6 @@ export function ArticleForm({ mode, categories, initial, canPublish, canSchedule
       </div>
 
       <aside className="space-y-4">
-        {status === "published" && seoWarnings.length > 0 && <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-          <h2 className="font-bold">فحص SEO قبل النشر</h2>
-          <ul className="mt-2 list-inside list-disc space-y-1">{seoWarnings.map((warning) => <li key={warning}>{warning}</li>)}</ul>
-        </div>}
         <div className="rounded-xl border border-slate-200 bg-white p-4">
           <h2 className="mb-3 text-sm font-bold text-slate-900">إعدادات المقال</h2>
 
@@ -489,9 +474,9 @@ export function ArticleForm({ mode, categories, initial, canPublish, canSchedule
           <select id="status" name="status" value={status} onChange={(event) => setStatus(event.target.value)} className={inputClass}>
             <option value="draft">مسودة</option>
             <option value="review">مراجعة</option>
-            {canSchedule && <option value="scheduled">مجدول</option>}
+            <option value="scheduled">مجدول</option>
             {canPublish && <option value="published">منشور</option>}
-            {canArchive && <option value="archived">مؤرشف</option>}
+            {canPublish && <option value="archived">مؤرشف</option>}
           </select>
           {!canPublish && <p className="mt-1 text-[11px] text-amber-600">النشر يحتاج صلاحية articles.publish.</p>}
 
@@ -510,7 +495,7 @@ export function ArticleForm({ mode, categories, initial, canPublish, canSchedule
                 name="isBreaking"
                 checked={isBreaking}
                 onChange={(event) => setIsBreaking(event.target.checked)}
-                disabled={!canFeature}
+                disabled={!canPublish}
                 className="h-5 w-5 accent-red-700 disabled:opacity-50"
               />
             </label>
@@ -521,7 +506,7 @@ export function ArticleForm({ mode, categories, initial, canPublish, canSchedule
                 name="isHeadline"
                 checked={isHeadline}
                 onChange={(event) => setIsHeadline(event.target.checked)}
-                disabled={!canFeature}
+                disabled={!canPublish}
                 className="h-5 w-5 accent-red-700 disabled:opacity-50"
               />
             </label>
@@ -536,11 +521,6 @@ export function ArticleForm({ mode, categories, initial, canPublish, canSchedule
 
         <div className="rounded-xl border border-slate-200 bg-white p-4">
           <h2 className="mb-3 text-sm font-bold text-slate-900">الصورة البارزة</h2>
-          <div className="mb-3"><MediaPicker resourceType="image" onSelect={(media) => {
-            setCoverImageUrl(media.url);
-            setCoverImageAlt(media.alt_text ?? "");
-            if (!pendingMediaRef.current.includes(media.id)) pendingMediaRef.current.push(media.id);
-          }} /></div>
           {coverImageUrl ? (
             <div className="space-y-2">
               {/* eslint-disable-next-line @next/next/no-img-element */}
