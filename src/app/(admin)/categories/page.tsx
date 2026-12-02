@@ -9,10 +9,13 @@ const categoryFields = "id,name,slug,description,sort_order,is_active,deleted_at
 
 export default async function CategoriesPage() {
   const staff = await requireStaff();
-  if (!staff.permissions["categories.manage"] && !staff.isSuperAdmin) redirect("/dashboard");
+  const canCreate = Boolean(staff.permissions["categories.manage"] || staff.permissions["categories.create"] || staff.isSuperAdmin);
+  const canEdit = Boolean(staff.permissions["categories.manage"] || staff.permissions["categories.edit"] || staff.isSuperAdmin);
+  const canDelete = Boolean(staff.permissions["categories.manage"] || staff.permissions["categories.delete"] || staff.isSuperAdmin);
+  if (!canCreate && !canEdit && !canDelete) redirect("/dashboard");
   const admin = supabaseAdmin();
   const activeQuery = admin.from("categories").select(categoryFields).is("deleted_at", null).order("sort_order", { ascending: true });
-  const deletedQuery = staff.isSuperAdmin
+  const deletedQuery = canDelete
     ? admin.from("categories").select(categoryFields).not("deleted_at", "is", null).order("deleted_at", { ascending: false })
     : Promise.resolve({ data: [], error: null });
   const [activeResult, deletedResult] = await Promise.all([activeQuery, deletedQuery]);
@@ -27,6 +30,9 @@ export default async function CategoriesPage() {
         <CategoriesManager
           categories={(activeResult.data ?? []) as CategoryRow[]}
           deletedCategories={(deletedResult.data ?? []) as CategoryRow[]}
+          canCreate={canCreate}
+          canEdit={canEdit}
+          canDelete={canDelete}
         />
       )}
       <BulkActionBar

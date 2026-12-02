@@ -13,7 +13,7 @@ const defaults = {
 
 export default async function AppearanceSettingsPage() {
   const staff = await requireStaff();
-  if (!staff.permissions["settings.manage"]) redirect("/dashboard");
+  if (!staff.permissions["settings.manage"] && !staff.permissions["settings.appearance"] && !staff.isSuperAdmin) redirect("/dashboard");
 
   const { data } = await supabaseAdmin()
     .from("site_settings")

@@ -20,6 +20,9 @@ export default async function NewArticlePage() {
   if (categories.length === 0) redirect("/articles");
 
   const canPublish = Boolean(staff.permissions["articles.publish"]);
+  const canSchedule = Boolean(staff.permissions["articles.schedule"] || canPublish);
+  const canArchive = Boolean(staff.permissions["articles.archive"] || canPublish);
+  const canFeature = Boolean(staff.permissions["articles.feature"] || canPublish);
   const canUpload = Boolean(staff.permissions["media.upload"] || staff.permissions["articles.create"]);
 
   return (
@@ -53,6 +56,9 @@ export default async function NewArticlePage() {
           content: null,
         }}
         canPublish={canPublish}
+        canSchedule={canSchedule}
+        canArchive={canArchive}
+        canFeature={canFeature}
         canUpload={canUpload}
         canEditContent
       />

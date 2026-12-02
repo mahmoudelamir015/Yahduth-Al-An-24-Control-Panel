@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { LayoutDashboard, Users, Settings, Palette, LogOut, FileText, Mail, Newspaper, Loader2, Menu, X, Tags, Archive, Trash2, MessageSquare, Image as ImageIcon, ScrollText } from "lucide-react";
+import { LayoutDashboard, Users, UserCircle, Settings, Palette, LogOut, FileText, Mail, Newspaper, Loader2, Menu, X, Tags, Archive, Trash2, MessageSquare, Image as ImageIcon, ScrollText } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { useAutoRefresh } from "@/components/use-auto-refresh";
@@ -73,6 +73,7 @@ export function AdminShell({ fullName, avatarUrl, roleName, permissions, panelLo
 
   const links = [
     { href: "/dashboard", label: "لوحة التحكم", icon: LayoutDashboard, show: true, countKey: null },
+    { href: "/account", label: "حسابي", icon: UserCircle, show: true, countKey: null },
     {
       href: "/articles",
       label: "المقالات",
@@ -80,17 +81,18 @@ export function AdminShell({ fullName, avatarUrl, roleName, permissions, panelLo
       show: permissions["articles.create"] || permissions["articles.edit"] || permissions["articles.publish"],
       countKey: "drafts" as const,
     },
-    { href: "/categories", label: "الأقسام", icon: Tags, show: Boolean(permissions["categories.manage"] || roleName === "مدير عام" || roleName === "Super Admin"), countKey: null },
+    { href: "/categories", label: "الأقسام", icon: Tags, show: Boolean(permissions["categories.manage"] || permissions["categories.create"] || permissions["categories.edit"] || permissions["categories.delete"] || roleName === "مدير عام" || roleName === "Super Admin"), countKey: null },
     { href: "/articles/archived", label: "الأرشيف", icon: Archive, show: Boolean(permissions["archive.view"] || permissions["articles.edit"] || permissions["articles.publish"] || permissions["articles.delete"] || roleName === "مدير عام" || roleName === "Super Admin"), countKey: "archived" as const },
     { href: "/trash", label: "سلة المحذوفات", icon: Trash2, show: Boolean(permissions["trash.view"] || roleName === "مدير عام" || roleName === "Super Admin"), countKey: "trash" as const },
     { href: "/comments", label: "التعليقات", icon: MessageSquare, show: permissions["comments.moderate"], countKey: "commentsPending" as const },
-    { href: "/media", label: "مكتبة الوسائط", icon: ImageIcon, show: permissions["media.upload"] || permissions["media.delete"], countKey: "media" as const },
+    { href: "/media", label: "مكتبة الوسائط", icon: ImageIcon, show: permissions["media.upload"] || permissions["media.manage"] || permissions["media.delete"] || roleName === "مدير عام" || roleName === "Super Admin", countKey: "media" as const },
     { href: "/audit", label: "سجل العمليات", icon: ScrollText, show: permissions["audit.view"], countKey: null },
     { href: "/users", label: "الموظفون", icon: Users, show: permissions["users.manage"], countKey: null },
     { href: "/pages", label: "إدارة الصفحات", icon: FileText, show: permissions["pages.manage"], countKey: null },
     { href: "/messages", label: "رسائل اتصل بنا", icon: Mail, show: permissions["messages.manage"], countKey: "messages" as const },
-    { href: "/settings", label: "الإعدادات", icon: Settings, show: permissions["settings.manage"], countKey: null },
-    { href: "/settings/appearance", label: "المظهر والألوان", icon: Palette, show: permissions["settings.manage"], countKey: null },
+    { href: "/settings", label: "الإعدادات", icon: Settings, show: permissions["settings.manage"] || permissions["settings.site"] || permissions["settings.maintenance"] || permissions["settings.appearance"], countKey: null },
+    { href: "/editorial-board", label: "هيئة التحرير", icon: Users, show: permissions["settings.manage"] || permissions["manage_editorial_board"] || roleName === "مدير عام" || roleName === "Super Admin", countKey: null },
+    { href: "/settings/appearance", label: "المظهر والألوان", icon: Palette, show: permissions["settings.manage"] || permissions["settings.appearance"], countKey: null },
   ];
 
   /**

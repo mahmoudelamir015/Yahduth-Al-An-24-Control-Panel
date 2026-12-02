@@ -5,7 +5,7 @@ import { logAudit } from "@/lib/audit";
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const staff = await requireStaff();
-  if (!staff.permissions["categories.manage"] && !staff.isSuperAdmin) {
+  if (!staff.permissions["categories.manage"] && !staff.permissions["categories.delete"] && !staff.isSuperAdmin) {
     return NextResponse.json({ error: "غير مصرح بإدارة الأقسام" }, { status: 403 });
   }
   const { id } = await params;

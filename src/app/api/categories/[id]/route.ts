@@ -6,7 +6,7 @@ import { notifyPublicRevalidation } from "@/lib/revalidate";
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const staff = await requireStaff();
-  if (!staff.permissions["categories.manage"] && !staff.isSuperAdmin) {
+  if (!staff.permissions["categories.manage"] && !staff.permissions["categories.edit"] && !staff.isSuperAdmin) {
     return NextResponse.json({ error: "غير مصرح بإدارة الأقسام" }, { status: 403 });
   }
 
@@ -44,7 +44,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
  */
 export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const staff = await requireStaff();
-  if (!staff.permissions["categories.manage"] && !staff.isSuperAdmin) {
+  if (!staff.permissions["categories.manage"] && !staff.permissions["categories.delete"] && !staff.isSuperAdmin) {
     return NextResponse.json({ error: "غير مصرح بإدارة الأقسام" }, { status: 403 });
   }
 

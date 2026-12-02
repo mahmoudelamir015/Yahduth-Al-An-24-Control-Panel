@@ -7,8 +7,8 @@ import { AdminShell } from "@/components/AdminShell";
 import { roleLabel } from "@/lib/permissions";
 import { panelLogoUrl } from "@/lib/panel-logo";
 
-type Analytics = { articles_total: number; articles_published: number; views_total: number; views_today: number; daily_views: { date: string; views: number }[]; category_distribution: { name: string; value: number }[]; article_views: { id: string; title: string; slug: string; views: number }[] };
-const emptyAnalytics: Analytics = { articles_total: 0, articles_published: 0, views_total: 0, views_today: 0, daily_views: [], category_distribution: [], article_views: [] };
+type Analytics = { articles_total: number; articles_published: number; views_total: number; views_today: number; daily_views: { date: string; views: number }[]; category_distribution: { name: string; value: number }[]; article_views: { id: string; title: string; slug: string; views: number }[]; traffic_sources: { source: string; views: number }[] };
+const emptyAnalytics: Analytics = { articles_total: 0, articles_published: 0, views_total: 0, views_today: 0, daily_views: [], category_distribution: [], article_views: [], traffic_sources: [] };
 const formatNumber = new Intl.NumberFormat("ar-EG");
 
 export default async function DashboardPage() {
@@ -42,7 +42,7 @@ export default async function DashboardPage() {
     </article>
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{cards.map(({ label, value, icon: Icon, tone }) => <article key={label} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><div className="flex items-center justify-between"><div><p className="text-sm font-medium text-slate-500">{label}</p><p className="mt-2 text-3xl font-extrabold text-slate-900">{formatNumber.format(value)}</p></div><span className={`flex h-11 w-11 items-center justify-center rounded-xl ${tone}`}><Icon size={22} /></span></div></article>)}</div>
     {canViewAnalytics ? (
-      <AnalyticsChartsLazy dailyViews={analytics.daily_views} categories={analytics.category_distribution} />
+      <AnalyticsChartsLazy dailyViews={analytics.daily_views} categories={analytics.category_distribution} trafficSources={analytics.traffic_sources} />
     ) : (
       <p className="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-500">عرض الإحصائيات التفصيلية متاح لمن لديه صلاحية analytics.view.</p>
     )}

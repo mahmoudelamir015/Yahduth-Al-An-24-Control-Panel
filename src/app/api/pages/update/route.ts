@@ -79,6 +79,10 @@ export async function POST(request: Request) {
 
   const admin = supabaseAdmin();
   const { data: previous } = await admin.from("pages").select("title,slug,is_published").eq("id", id).maybeSingle();
+  if (!previous) return NextResponse.json({ error: "الصفحة غير موجودة" }, { status: 404 });
+  if (previous.is_published !== isPublished && !staff.permissions["pages.publish"] && !staff.isSuperAdmin) {
+    return NextResponse.json({ error: "ليس لديك صلاحية إظهار أو إخفاء الصفحات" }, { status: 403 });
+  }
   const { data, error } = await admin
     .from("pages")
     .update({ title, slug, content, is_published: isPublished })

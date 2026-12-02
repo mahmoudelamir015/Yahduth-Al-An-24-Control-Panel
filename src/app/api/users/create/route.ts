@@ -2,7 +2,7 @@
 import { requireStaff } from "@/lib/auth";
 import { redirectTo } from "@/lib/redirect";
 import { supabaseAdmin } from "@/lib/supabase-server";
-import { applyUserPermissions } from "@/lib/staff";
+import { applyDirectUserPermissions } from "@/lib/staff";
 import { logAudit } from "@/lib/audit";
 import { syncStaffPhone } from "@/lib/staff-phone";
 
@@ -17,25 +17,19 @@ export async function POST(request: Request) {
   const email = String(form.get("email") ?? "").trim();
   const password = String(form.get("password") ?? "");
   const phoneInput = String(form.get("phone") ?? "").trim();
-  const roleId = String(form.get("roleId") ?? "");
   const selected = form.getAll("permission").map(String);
 
-  if (!fullName || !email || password.length < 8 || !roleId) {
+  if (!fullName || !email || password.length < 8) {
     return NextResponse.json({ error: "بيانات الموظف غير مكتملة" }, { status: 400 });
   }
 
   const admin = supabaseAdmin();
-  const { data: targetRole, error: roleError } = await admin.from("roles").select("id, slug").eq("id", roleId).maybeSingle();
+  const { data: targetRole, error: roleError } = await admin.from("roles").select("id").eq("slug", "custom_staff").maybeSingle();
   if (roleError) {
     return NextResponse.json({ error: "تعذر التحقق من الدور المحدد" }, { status: 500 });
   }
   if (!targetRole) {
     return NextResponse.json({ error: "الدور المحدد غير صالح" }, { status: 400 });
-  }
-
-  const currentRole = staff.profile.roles as unknown as { slug?: string } | null;
-  if (targetRole.slug === "super_admin" && currentRole?.slug !== "super_admin") {
-    return NextResponse.json({ error: "غير مصرح بتعيين دور السوبر أدمن" }, { status: 403 });
   }
 
   const { data, error } = await admin.auth.admin.createUser({
@@ -53,7 +47,7 @@ export async function POST(request: Request) {
     id: data.user.id,
     email,
     full_name: fullName,
-    role_id: roleId,
+    role_id: targetRole.id,
     status: "active",
   });
 
@@ -62,9 +56,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: profileError.message }, { status: 400 });
   }
 
-  // الصلاحيات المفصلة: نكتب الفرق فقط عن صلاحيات الدور في user_permissions.
+  // الدور المحايد بلا صلاحيات؛ نحفظ الاختيارات الفردية مباشرة.
   try {
-    await applyUserPermissions({ userId: data.user.id, roleId, selected });
+    await applyDirectUserPermissions(data.user.id, selected);
   } catch (permissionsError) {
     return redirectTo(
       request,
@@ -84,7 +78,7 @@ export async function POST(request: Request) {
     action: "user.create",
     targetTable: "profiles",
     targetId: data.user.id,
-    newData: { email, full_name: fullName, role_id: roleId, status: "active", permissions: selected },
+    newData: { email, full_name: fullName, role_id: targetRole.id, status: "active", permissions: selected },
     request,
   });
 
