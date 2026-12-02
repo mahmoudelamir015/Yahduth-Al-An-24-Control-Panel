@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireStaff } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase-server";
 import { logAudit } from "@/lib/audit";
+import { notifyPublicRevalidation } from "@/lib/revalidate";
 
 export async function GET() {
   const staff = await requireStaff();
@@ -39,5 +40,7 @@ export async function POST(request: Request) {
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
 
   await logAudit({ actor: { id: staff.user.id }, action: "category.create", targetTable: "categories", targetId: data.id, newData: data, request });
+  // إنشاء قسم: الـ nav ومشاهدات الصفحة الرئيسية ممكن تحتاج تحديث لو في قسم ظاهر في الـ nav.
+  await notifyPublicRevalidation({ paths: ["/"], tags: ["articles"] });
   return NextResponse.json({ category: data }, { status: 201 });
 }

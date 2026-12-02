@@ -34,12 +34,15 @@ export interface ArticleRow {
   content: ContentNode[];
   cover_image_url: string | null;
   cover_image_alt: string | null;
+  /** caption/تعليق على الصورة (migration 0024). */
+  image_caption: string | null;
   category_id: string | null;
   status: ArticleStatus;
   published_at: string | null;
   scheduled_at: string | null;
   author_id: string | null;
   is_breaking: boolean;
+  is_headline: boolean;
   breaking_expires_at: string | null;
   view_count: number;
   created_at: string;
@@ -78,7 +81,7 @@ export async function getArticle(id: string): Promise<ArticleRow | null> {
   const admin = supabaseAdmin();
   const { data } = await admin
     .from("articles")
-    .select(`${LIST_FIELDS}, excerpt, content, cover_image_url, cover_image_alt, category_id, breaking_expires_at`)
+    .select(`${LIST_FIELDS}, excerpt, content, cover_image_url, cover_image_alt, image_caption, category_id, breaking_expires_at, is_headline`)
     .eq("id", id)
     .maybeSingle();
   return (data as unknown as ArticleRow | null) ?? null;

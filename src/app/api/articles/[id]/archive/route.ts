@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireStaff } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase-server";
 import { logAudit } from "@/lib/audit";
+import { notifyPublicRevalidation } from "@/lib/revalidate";
 
 /** POST: أرشفة يدويّة عادية. */
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -50,6 +51,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     request,
   });
 
+  // أرشفة = إزالة من الموقع العام. نمسح الكاش فوراً.
+  const { data: fullRow } = await admin.from("articles").select("slug").eq("id", id).maybeSingle();
+  if (article.status === "published" && fullRow?.slug) {
+    await notifyPublicRevalidation({ slug: fullRow.slug as string, tags: ["articles"] });
+  }
+
   return NextResponse.json({ ok: true, status: "archived", archiveReason: "manual" });
 }
 
@@ -89,6 +96,11 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
     newData: { status: "trash", trashed_by: staff.user.id },
     request,
   });
+
+  const { data: fullRow } = await admin.from("articles").select("slug").eq("id", id).maybeSingle();
+  if (fullRow?.slug) {
+    await notifyPublicRevalidation({ slug: fullRow.slug as string, tags: ["articles"] });
+  }
 
   return NextResponse.json({ ok: true, status: "trash" });
 }

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireStaff } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase-server";
 import { logAudit } from "@/lib/audit";
+import { notifyPublicRevalidation } from "@/lib/revalidate";
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const staff = await requireStaff();
@@ -26,5 +27,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const { error } = await admin.from("articles").update(update).eq("id", id);
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
   await logAudit({ actor: { id: staff.user.id }, action: "article.restore", targetTable: "articles", targetId: id, oldData: { status: "archived", archive_reason: article.archive_reason }, newData: update, request });
+
+  // لو رجعنا منشور، لازم يظهر فوراً.
+  if (update.status === "published") {
+    const { data: fullRow } = await admin.from("articles").select("slug").eq("id", id).maybeSingle();
+    if (fullRow?.slug) {
+      await notifyPublicRevalidation({ slug: fullRow.slug as string, tags: ["articles"] });
+    }
+  }
   return NextResponse.json({ ok: true, status: update.status });
 }

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireStaff } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase-server";
 import { logAudit } from "@/lib/audit";
+import { notifyPublicRevalidation } from "@/lib/revalidate";
 
 /**
  * POST /api/articles/[id]/delete
@@ -45,6 +46,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     newData: { status: "trash", trashed_by: staff.user.id },
     request,
   });
+
+  // المقال كان منشور قبل النقل للسلة: نمسح كاش الموقع العام فوراً.
+  const { data: fullRow } = await admin.from("articles").select("slug").eq("id", id).maybeSingle();
+  if (article.status === "published" && fullRow?.slug) {
+    await notifyPublicRevalidation({ slug: fullRow.slug as string, tags: ["articles"] });
+  }
 
   return NextResponse.json({ ok: true, status: "trash" });
 }

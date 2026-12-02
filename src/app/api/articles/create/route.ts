@@ -5,6 +5,7 @@ import { supabaseAdmin } from "@/lib/supabase-server";
 import { plainText, slugify, toSiteContent, type ContentNode } from "@/lib/articles";
 import { sanitizeArticleContent } from "@/lib/sanitize";
 import { logAudit } from "@/lib/audit";
+import { notifyPublicRevalidation } from "@/lib/revalidate";
 
 /**
  * الحالات المسموح إنشاء مقال بها مباشرة.
@@ -59,6 +60,8 @@ export async function POST(request: Request) {
   const scheduledAt = String(form.get("scheduledAt") ?? "").trim();
   const coverImageUrl = String(form.get("coverImageUrl") ?? "").trim();
   const coverImageAlt = String(form.get("coverImageAlt") ?? "").trim();
+  const imageCaption = String(form.get("imageCaption") ?? "").trim();
+  const isHeadline = form.get("isHeadline") === "on";
   const excerptInput = String(form.get("excerpt") ?? "").trim();
 
   if (!title) return NextResponse.json({ error: "العنوان مطلوب" }, { status: 400 });
@@ -71,6 +74,9 @@ export async function POST(request: Request) {
   }
   if (isBreaking && !staff.permissions["articles.publish"]) {
     return NextResponse.json({ error: "ليس لديك صلاحية تعيين خبر عاجل" }, { status: 403 });
+  }
+  if (isHeadline && !staff.permissions["articles.publish"]) {
+    return NextResponse.json({ error: "ليس لديك صلاحية تعيين مانشيت" }, { status: 403 });
   }
 
   const admin = supabaseAdmin();
@@ -87,11 +93,13 @@ export async function POST(request: Request) {
     category_id: categoryId,
     status,
     is_breaking: isBreaking,
+    is_headline: isHeadline,
     breaking_expires_at: isBreaking && breakingExpiresAt ? new Date(breakingExpiresAt).toISOString() : null,
     scheduled_at: status === "scheduled" && scheduledAt ? new Date(scheduledAt).toISOString() : null,
     published_at: status === "published" ? new Date().toISOString() : null,
     cover_image_url: coverImageUrl || null,
     cover_image_alt: coverImageAlt || title,
+    image_caption: imageCaption || null,
     excerpt,
     author_id: staff.user.id,
   };
@@ -123,6 +131,10 @@ export async function POST(request: Request) {
         newData: { title, slug: data.slug, status, category_id: categoryId, is_breaking: isBreaking },
         request,
       });
+      // إشعار الموقع العام: مسودة → ما نمسحش الكاش. منشور → لازم يظهر فوراً.
+      if (status === "published") {
+        await notifyPublicRevalidation({ slug: data.slug, tags: ["articles"] });
+      }
       return redirectTo(request, `/articles/edit/${data.id}?created=1`);
     }
     lastError = error?.message ?? "تعذر حفظ المقال";

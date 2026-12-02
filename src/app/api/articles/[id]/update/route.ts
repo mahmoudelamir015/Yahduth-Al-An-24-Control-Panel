@@ -5,6 +5,7 @@ import { supabaseAdmin } from "@/lib/supabase-server";
 import { plainText, slugify, toSiteContent, type ArticleRow, type ContentNode } from "@/lib/articles";
 import { sanitizeArticleContent } from "@/lib/sanitize";
 import { logAudit } from "@/lib/audit";
+import { notifyPublicRevalidation } from "@/lib/revalidate";
 
 const STATUSES = ["draft", "review", "scheduled", "published", "archived"] as const;
 
@@ -53,6 +54,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const scheduledAt = String(form.get("scheduledAt") ?? "").trim();
   const coverImageUrl = String(form.get("coverImageUrl") ?? "").trim();
   const coverImageAlt = String(form.get("coverImageAlt") ?? "").trim();
+  const imageCaption = String(form.get("imageCaption") ?? "").trim();
+  const isHeadline = form.get("isHeadline") === "on";
   const excerptInput = String(form.get("excerpt") ?? "").trim();
 
   if (!title) return NextResponse.json({ error: "العنوان مطلوب" }, { status: 400 });
@@ -63,6 +66,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   }
   if (isBreaking && !staff.permissions["articles.publish"]) {
     return NextResponse.json({ error: "ليس لديك صلاحية تعيين خبر عاجل" }, { status: 403 });
+  }
+  if (isHeadline && !staff.permissions["articles.publish"]) {
+    return NextResponse.json({ error: "ليس لديك صلاحية تعيين مانشيت" }, { status: 403 });
   }
 
   const { data: currentFull } = await admin.from("articles").select("content").eq("id", id).maybeSingle();
@@ -92,11 +98,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       category_id: categoryId,
       status,
       is_breaking: isBreaking,
+      is_headline: isHeadline,
       breaking_expires_at: isBreaking && breakingExpiresAt ? new Date(breakingExpiresAt).toISOString() : null,
       scheduled_at: status === "scheduled" ? scheduledIso : null,
       published_at: publishedAt,
       cover_image_url: coverImageUrl || null,
       cover_image_alt: coverImageAlt || title,
+      image_caption: imageCaption || null,
       excerpt,
     })
     .eq("id", id);
@@ -115,6 +123,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     newData: { title, slug, status, category_id: categoryId, is_breaking: isBreaking },
     request,
   });
+
+  // إشعار الموقع العام: لو المقال انتقل لحالة منشور، أو كان منشوراً وعدّلناه،
+  // لازم الصفحة الرئيسية ورابط المقال يتجددوا فوراً.
+  if (status === "published" || row.status === "published") {
+    await notifyPublicRevalidation({ slug: row.slug, tags: ["articles"] });
+  }
 
   return redirectTo(request, `/articles/edit/${id}?saved=1`);
 }

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireStaff } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase-server";
 import { logAudit } from "@/lib/audit";
+import { notifyPublicRevalidation } from "@/lib/revalidate";
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const staff = await requireStaff();
@@ -26,6 +27,9 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
 
   await logAudit({ actor: { id: staff.user.id }, action: "category.update", targetTable: "categories", targetId: id, oldData: oldRow, newData: data, request });
+  // تعديل قسم (slug/active): نمسح صفحات القسم + الرئيسية.
+  const slug = (data?.slug ?? oldRow?.slug) as string | undefined;
+  await notifyPublicRevalidation({ paths: slug ? [`/category/${slug}`, "/"] : ["/"], tags: ["articles"] });
   return NextResponse.json({ category: data });
 }
 
@@ -58,6 +62,7 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
     const { error } = await admin.from("categories").delete().eq("id", id);
     if (error) return NextResponse.json({ error: error.message }, { status: 400 });
     await logAudit({ actor: { id: staff.user.id }, action: "category.hard_delete", targetTable: "categories", targetId: id, oldData: category, request });
+    await notifyPublicRevalidation({ paths: [`/category/${category.slug}`, "/"], tags: ["articles"] });
     return NextResponse.json({ ok: true, hardDeleted: true });
   }
 
@@ -65,5 +70,6 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
   if (rpcError) return NextResponse.json({ error: rpcError.message }, { status: 400 });
 
   await logAudit({ actor: { id: staff.user.id }, action: "category.soft_delete", targetTable: "categories", targetId: id, oldData: category, newData: { deleted_at: new Date().toISOString(), archivedArticleCount: rpcResult }, request });
+  await notifyPublicRevalidation({ paths: [`/category/${category.slug}`, "/"], tags: ["articles"] });
   return NextResponse.json({ ok: true, archivedArticleCount: rpcResult, alreadyDeleted: false });
 }

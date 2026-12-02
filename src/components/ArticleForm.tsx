@@ -1,9 +1,9 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, ImagePlus, Trash2, Eye } from "lucide-react";
-import { ArticleEditor, type UploadedMedia } from "@/components/ArticleEditor";
+import { Check, CloudUpload, ImagePlus, Loader2, Trash2, Eye, Save } from "lucide-react";
+import { ArticleEditor, type AutosaveSnapshot, type UploadedMedia } from "@/components/ArticleEditor";
 
 export interface ArticleFormCategory {
   id: string;
@@ -21,6 +21,8 @@ export interface ArticleFormValues {
   scheduledAt: string;
   coverImageUrl: string;
   coverImageAlt: string;
+  imageCaption: string;
+  isHeadline: boolean;
   content: unknown;
 }
 
@@ -58,6 +60,27 @@ function toLocalInput(iso: string | null | undefined): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
+/** استخراج نص مقروء من مستند Tiptap (للاستعادة المرئية في الـ prompt). */
+function readableSummary(doc: unknown): string {
+  function text(value: unknown): string {
+    if (!value || typeof value !== "object") return "";
+    const v = value as { text?: string; content?: unknown[] };
+    if (typeof v.text === "string") return v.text;
+    if (Array.isArray(v.content)) return v.content.map(text).join(" ");
+    return "";
+  }
+  return text(doc).trim().slice(0, 80);
+}
+
+/**
+ * حالات الزرار في الشريط السفلي. بنستخدم enum-like union عشان الـ UI يفهمها.
+ * - "idle": الحالة العادية — الزرار "حفظ".
+ * - "saving": جاري الإرسال (نادر، لأن الـ optimistic بيظهر success فوراً).
+ * - "saved": ✅ تم الحفظ (Optimistic UI — يظهر لمدة 1.6 ثانية).
+ * - "autosaved": 🔄 autosave حصل (indicator صغير في الـ footer، مش بيعمل override للزرار).
+ */
+type SaveState = "idle" | "saving" | "saved" | "autosaved";
+
 export function ArticleForm({ mode, categories, initial, canPublish, canUpload, canEditContent }: Props) {
   const [title, setTitle] = useState(initial.title);
   const [slug, setSlug] = useState(initial.slug);
@@ -69,6 +92,8 @@ export function ArticleForm({ mode, categories, initial, canPublish, canUpload, 
   const [scheduledAt, setScheduledAt] = useState(toLocalInput(initial.scheduledAt));
   const [coverImageUrl, setCoverImageUrl] = useState(initial.coverImageUrl);
   const [coverImageAlt, setCoverImageAlt] = useState(initial.coverImageAlt);
+  const [imageCaption, setImageCaption] = useState(initial.imageCaption);
+  const [isHeadline, setIsHeadline] = useState(initial.isHeadline);
   const [excerpt, setExcerpt] = useState("");
   /**
    * محتوى المحرر. دالة init عشان تتحسب مرة واحدة: سرّج التهيئة المستننية وهمية
@@ -87,7 +112,70 @@ export function ArticleForm({ mode, categories, initial, canPublish, canUpload, 
   const pendingMediaRef = useRef<string[]>([]);
   const [articleId] = useState(initial.id);
   const coverRef = useRef<HTMLInputElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
   const router = useRouter();
+
+  /**
+   * حالة الـ Save indicator:
+   * - "saved" يظهر فوراً بعد ما المستخدم يدوس حفظ (Optimistic Save)
+   *   ثم يستمر 1.6s ثم يرجع لـ "idle". الـ fetch يفضل شغال في الخلفية.
+   * - "autosaved" يظهر بعد كل autosave snapshot من المحرر.
+   */
+  const [saveState, setSaveState] = useState<SaveState>("idle");
+  const saveStateTimerRef = useRef<number | null>(null);
+
+  const storageKey = useMemo(() => {
+    return initial.id ? `editor-autosave:${initial.id}` : `editor-autosave:new:${(typeof window !== "undefined" ? window.sessionStorage.getItem("editor-session-id") : null) ?? "default"}`;
+  }, [initial.id]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (!window.sessionStorage.getItem("editor-session-id")) {
+      window.sessionStorage.setItem("editor-session-id", Math.random().toString(36).slice(2, 10));
+    }
+  }, []);
+
+  /**
+   * استعادة من localStorage: لو لقينا نسخة أحدث من الـ initial.content (المقارنة بـ savedAt
+   * مش متاحة لأن initial مش بيحفظ وقت، فنقارن بطول النص بدل ده)، بنعرض للمستخدم prompt
+   * يستعيد أو يبدأ من السيرفر.
+   * بنعمل ده مرة واحدة لما الـ component يثبت.
+   */
+  const [restoredContent, setRestoredContent] = useState<unknown | null>(null);
+  const [showRestorePrompt, setShowRestorePrompt] = useState(false);
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const raw = window.localStorage.getItem(storageKey);
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as unknown;
+      if (!parsed) return;
+      const serverText = JSON.stringify(serverContent);
+      const localText = JSON.stringify(parsed);
+      if (serverText === localText) return;
+      setRestoredContent(parsed);
+      setShowRestorePrompt(true);
+    } catch {
+      // localStorage تالف — نتجاهل.
+    }
+    // بنعمل ده مرة واحدة.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [storageKey]);
+
+  function applyRestoredContent() {
+    if (restoredContent) {
+      setContent(normalizeContent(restoredContent));
+    }
+    setShowRestorePrompt(false);
+  }
+  function dismissRestoreContent() {
+    try {
+      window.localStorage.removeItem(storageKey);
+    } catch {
+      // ignore
+    }
+    setShowRestorePrompt(false);
+  }
 
   const autoSlug = useMemo(() => {
     if (slugTouched) return slug;
@@ -148,12 +236,16 @@ export function ArticleForm({ mode, categories, initial, canPublish, canUpload, 
     }
   }
 
-  async function submit(event: { preventDefault: () => void }) {
-    event.preventDefault();
+  /**
+   * Optimistic Save + Autosave Indicator:
+   * - أول ما المستخدم يدوس "حفظ"، بنعرض ✅ فوراً (Optimistic UI) بدون ما نستنى الـ fetch.
+   * - الـ fetch يفضل شغال في الخلفية ويرجّع تحديث للـ URL لو نجح.
+   * - لو فشل، بنرجّع الـ saveState لـ idle ونعرض الخطأ.
+   * - لما ArticleEditor يبعت autosave snapshot، بنعرض indicator "مسودة محفوظة محلياً".
+   */
+  const performSubmit = useCallback(async (event?: { preventDefault?: () => void }) => {
+    event?.preventDefault?.();
     setError(null);
-
-    // الـ FormData بتتبني يدوياً من الـ state. الحقول ليها name="" كمان عشان
-    // أدوات الـ QA/E2E تقدر تلاقيها بسهولة (المصدر يفضل الـ state مش الـ DOM).
 
     const plain = JSON.stringify(content);
     const isEmpty = !plain || plain.length < 60;
@@ -164,8 +256,13 @@ export function ArticleForm({ mode, categories, initial, canPublish, canUpload, 
     if (isBreaking && !canPublish) return setError("ليس لديك صلاحية تعيين خبر عاجل");
     if (status === "scheduled" && !scheduledAt) return setError("حدد وقت النشر للمقال المجدول");
 
-    setSaving(true);
-    // المحرر ممكن يبعت undefined قبل ما يبدأ التحرير؛ بنطبّع الشكل وبعدها بنتأكد إن في نص فعلي.
+    // ✅ Optimistic Save: نظهر "تم الحفظ" فوراً قبل ما نبدأ الـ fetch.
+    setSaveState("saved");
+    if (saveStateTimerRef.current) window.clearTimeout(saveStateTimerRef.current);
+    saveStateTimerRef.current = window.setTimeout(() => {
+      setSaveState((prev) => (prev === "saved" ? "idle" : prev));
+    }, 1600);
+
     const contentJson = JSON.stringify(normalizeContent(content));
     const formData = new FormData();
     formData.set("title", title.trim());
@@ -177,6 +274,8 @@ export function ArticleForm({ mode, categories, initial, canPublish, canUpload, 
     formData.set("scheduledAt", toIso(scheduledAt));
     formData.set("coverImageUrl", coverImageUrl);
     formData.set("coverImageAlt", coverImageAlt);
+    formData.set("imageCaption", imageCaption.trim());
+    if (isHeadline) formData.set("isHeadline", "on");
     formData.set("excerpt", excerpt.trim());
     formData.set("content", contentJson);
     if (pendingMediaRef.current.length > 0) {
@@ -184,15 +283,13 @@ export function ArticleForm({ mode, categories, initial, canPublish, canUpload, 
     }
 
     const action = mode === "create" ? "/api/articles/create" : `/api/articles/${initial.id}/update`;
+    setSaving(true);
     try {
       const response = await fetch(action, {
         method: "POST",
         body: formData,
         headers: { Accept: "application/json" },
       });
-      // نجاح الحفظ = تحويل (redirect) لصفحة التعديل؛ غلطة = JSON فيه error.
-      // ملاحظة: window.location.assign كان بيتلغي أحياناً، وrouter.push + router.refresh
-      // على نفس الهدف كانوا بيلغوا بعض. بننتقل بس، ولو نفس الصفحة بنعمل refresh.
       const location = response.headers.get("location");
       if (response.ok && location) {
         const target = new URL(location, window.location.origin);
@@ -203,19 +300,93 @@ export function ArticleForm({ mode, categories, initial, canPublish, canUpload, 
           return;
         }
       }
+      // فشل: نرجّع الحالة ونعرض الخطأ.
       const payload = await response.json().catch(() => null);
       setError(payload?.error ?? "تعذر حفظ المقال");
+      setSaveState("idle");
+      if (saveStateTimerRef.current) window.clearTimeout(saveStateTimerRef.current);
     } catch {
       setError("تعذر الاتصال بالسيرفر");
+      setSaveState("idle");
+      if (saveStateTimerRef.current) window.clearTimeout(saveStateTimerRef.current);
     } finally {
       setSaving(false);
     }
-  }
+  }, [
+    title,
+    categoryId,
+    content,
+    mode,
+    status,
+    isBreaking,
+    isHeadline,
+    canPublish,
+    scheduledAt,
+    autoSlug,
+    breakingExpiresAt,
+    coverImageUrl,
+    coverImageAlt,
+    imageCaption,
+    excerpt,
+    initial.id,
+    router,
+  ]);
+
+  const submit = performSubmit;
+
+  /**
+   * Keyboard Shortcut: Ctrl+S (من ArticleEditor).
+   * ArticleEditor بيشغّل event "editor:save-request" على window. بنسمعه هنا.
+   * مهم: بنستدعي submit() مباشرة (مش event form) لأن الزر submit ممكن ما يكونش
+   * في الـ focus وقت الـ shortcut.
+   */
+  useEffect(() => {
+    function onSaveRequest() {
+      void performSubmit();
+    }
+    window.addEventListener("editor:save-request", onSaveRequest);
+    return () => window.removeEventListener("editor:save-request", onSaveRequest);
+  }, [performSubmit]);
+
+  /**
+   * استقبال autosave snapshots من المحرر.
+   * - بنحفظ في نفس localStorage key (اللي المحرر نفسه بيستخدمه) عشان consistency.
+   * - بنعرض indicator بسيط لمدة 1.4 ثانية في الفوتر.
+   */
+  const autosaveTimerRef = useRef<number | null>(null);
+  const handleAutosave = (snapshot: AutosaveSnapshot) => {
+    // snapshot بنستخدمها كـ side-effect: نطبع في الـ console في Dev عشان الـ QA يقدر يتأكد.
+    if (process.env.NODE_ENV !== "production") {
+      console.debug("[autosave] snapshot saved", { savedAt: snapshot.savedAt, length: JSON.stringify(snapshot.content).length });
+    }
+    if (saveStateTimerRef.current) window.clearTimeout(saveStateTimerRef.current);
+    setSaveState("autosaved");
+    if (autosaveTimerRef.current) window.clearTimeout(autosaveTimerRef.current);
+    autosaveTimerRef.current = window.setTimeout(() => {
+      setSaveState((prev) => (prev === "autosaved" ? "idle" : prev));
+    }, 1400);
+  };
 
   const disabled = !canEditContent;
 
   return (
-    <form onSubmit={submit} className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
+    <form ref={formRef} onSubmit={submit} className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
+      {showRestorePrompt && restoredContent !== null && (
+        <div className="lg:col-span-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+          <p className="font-bold">تم العثور على مسودة محلية غير محفوظة:</p>
+          <p className="mt-1 text-xs text-amber-800">&ldquo;{readableSummary(restoredContent) || "مسودة فارغة"}&rdquo;</p>
+          {/* النسخة الاحتياطية نفسها مخزنة في الـ state، مش هنرندرها في DOM. */}
+          <div className="mt-2 flex gap-2">
+            <button type="button" onClick={applyRestoredContent} className="rounded-md bg-amber-600 px-3 py-1 text-xs font-bold text-white hover:bg-amber-700">
+              استعادة المسودة
+            </button>
+            <button type="button" onClick={dismissRestoreContent} className="rounded-md border border-amber-400 px-3 py-1 text-xs font-bold text-amber-800 hover:bg-amber-100">
+              تجاهل
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="space-y-4">
         <div className="rounded-xl border border-slate-200 bg-white p-4">
           <input
@@ -260,6 +431,7 @@ export function ArticleForm({ mode, categories, initial, canPublish, canUpload, 
             if (!articleId && media.mediaId) pendingMediaRef.current.push(media.mediaId);
           }}
           onUploadError={setError}
+          onAutosave={handleAutosave}
         />
 
         <div className="rounded-xl border border-slate-200 bg-white p-4">
@@ -304,7 +476,7 @@ export function ArticleForm({ mode, categories, initial, canPublish, canUpload, 
             </>
           )}
 
-          <div className="mt-4 rounded-lg border border-slate-200 p-3">
+          <div className="mt-4 space-y-3 rounded-lg border border-slate-200 p-3">
             <label className="flex items-center justify-between gap-3">
               <span className="text-sm font-bold text-slate-800">خبر عاجل</span>
               <input
@@ -312,6 +484,17 @@ export function ArticleForm({ mode, categories, initial, canPublish, canUpload, 
                 name="isBreaking"
                 checked={isBreaking}
                 onChange={(event) => setIsBreaking(event.target.checked)}
+                disabled={!canPublish}
+                className="h-5 w-5 accent-red-700 disabled:opacity-50"
+              />
+            </label>
+            <label className="flex items-center justify-between gap-3">
+              <span className="text-sm font-bold text-slate-800">مانشيت (Hero slot أعلى الصفحة الرئيسية)</span>
+              <input
+                type="checkbox"
+                name="isHeadline"
+                checked={isHeadline}
+                onChange={(event) => setIsHeadline(event.target.checked)}
                 disabled={!canPublish}
                 className="h-5 w-5 accent-red-700 disabled:opacity-50"
               />
@@ -330,7 +513,7 @@ export function ArticleForm({ mode, categories, initial, canPublish, canUpload, 
           {coverImageUrl ? (
             <div className="space-y-2">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={coverImageUrl} alt={coverImageAlt || "الصورة البارزة"} className="aspect-video w-full rounded-lg object-cover" />
+              <img src={coverImageUrl} alt={coverImageAlt || "الصورة البارزة"} width={800} height={450} className="aspect-video w-full rounded-lg object-cover" />
               <div className="flex gap-2">
                 <button type="button" onClick={() => coverRef.current?.click()} className="flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-50">
                   استبدال
@@ -371,17 +554,62 @@ export function ArticleForm({ mode, categories, initial, canPublish, canUpload, 
               className="mt-2 h-9 w-full rounded-lg border border-slate-300 px-3 text-xs outline-none focus:border-red-600"
             />
           )}
+          {coverImageUrl && (
+            <input
+              name="imageCaption"
+              aria-label="تعليق الصورة (caption)"
+              value={imageCaption}
+              onChange={(event) => setImageCaption(event.target.value)}
+              placeholder="تعليق قصير يظهر تحت الصورة (اختياري)"
+              className="mt-2 h-9 w-full rounded-lg border border-slate-300 px-3 text-xs outline-none focus:border-red-600"
+            />
+          )}
         </div>
 
         <div className="sticky bottom-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
           {error && <p className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-xs font-bold text-red-700">{error}</p>}
-          <button type="submit" disabled={saving || disabled} className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-red-700 font-bold text-white hover:bg-red-800 disabled:opacity-60">
-            {saving && <Loader2 size={16} className="animate-spin" />}
-            {mode === "create" ? "حفظ المقال" : "حفظ التعديلات"}
-          </button>
+          <SaveIndicator state={saveState} disabled={saving || disabled} saving={saving} mode={mode} />
           {mediaCount > 0 && <p className="mt-2 text-center text-[11px] text-emerald-700">تم رفع {mediaCount} وسيط وربطه بالمقال.</p>}
         </div>
       </aside>
     </form>
+  );
+}
+
+/**
+ * زرار الحفظ مع Optimistic UI + Save indicator.
+ * - بنعرض "تم الحفظ" فوراً بعد الـ click (Optimistic).
+ * - الزرار الحقيقي شكل تاني: فيه أيقونة + نص يتغير حسب الحالة.
+ */
+function SaveIndicator({ state, disabled, saving, mode }: { state: SaveState; disabled: boolean; saving: boolean; mode: "create" | "edit" }) {
+  // في حالة saving الفعلي (الـ fetch شغال) → نعرض loader على الزرار.
+  if (saving && state !== "saved") {
+    return (
+      <button type="submit" disabled className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-red-700 font-bold text-white opacity-80">
+        <Loader2 size={16} className="animate-spin" /> جاري الحفظ…
+      </button>
+    );
+  }
+  // Optimistic "تم الحفظ": نعرض ✅ لمدة 1.6s.
+  if (state === "saved") {
+    return (
+      <button type="submit" disabled className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 font-bold text-white">
+        <Check size={18} /> تم الحفظ
+      </button>
+    );
+  }
+  // Autosave indicator: نعرض indicator بسيط تحت الزرار.
+  const label = mode === "create" ? "حفظ المقال" : "حفظ التعديلات";
+  return (
+    <div className="space-y-2">
+      <button type="submit" disabled={disabled} className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-red-700 font-bold text-white hover:bg-red-800 disabled:opacity-60">
+        <Save size={16} /> {label}
+      </button>
+      {state === "autosaved" && (
+        <p className="flex items-center justify-center gap-1 text-[11px] text-emerald-700">
+          <CloudUpload size={12} /> تم حفظ مسودة محلية
+        </p>
+      )}
+    </div>
   );
 }

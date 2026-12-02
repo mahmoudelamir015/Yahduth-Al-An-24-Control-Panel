@@ -48,6 +48,8 @@ export default async function NewArticlePage() {
           scheduledAt: "",
           coverImageUrl: "",
           coverImageAlt: "",
+          imageCaption: "",
+          isHeadline: false,
           content: null,
         }}
         canPublish={canPublish}

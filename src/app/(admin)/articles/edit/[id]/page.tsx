@@ -82,6 +82,8 @@ export default async function EditArticlePage({
           scheduledAt: toLocalInput(article.scheduled_at),
           coverImageUrl: article.cover_image_url ?? "",
           coverImageAlt: article.cover_image_alt ?? "",
+          imageCaption: (article as { image_caption?: string | null }).image_caption ?? "",
+          isHeadline: (article as { is_headline?: boolean }).is_headline ?? false,
           content: article.content,
         }}
         canPublish={canPublish}
