@@ -9,7 +9,7 @@ const isHexColor = (value: string) => /^#[0-9a-f]{6}$/i.test(value);
 
 export async function POST(request: Request) {
   const staff = await requireStaff();
-  if (!staff.permissions["settings.manage"]) return NextResponse.json({ error: "غير مصرح" }, { status: 403 });
+  if (!staff.permissions["settings.manage"] && !staff.permissions["settings.appearance"] && !staff.isSuperAdmin) return NextResponse.json({ error: "غير مصرح" }, { status: 403 });
 
   const form = await request.formData();
   const color = (name: string, fallback: string) => {

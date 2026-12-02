@@ -6,7 +6,7 @@ import { notifyPublicRevalidation } from "@/lib/revalidate";
 
 export async function GET() {
   const staff = await requireStaff();
-  if (!staff.permissions["categories.manage"] && !staff.isSuperAdmin) {
+  if (!staff.permissions["categories.manage"] && !staff.permissions["categories.create"] && !staff.permissions["categories.edit"] && !staff.permissions["categories.delete"] && !staff.isSuperAdmin) {
     return NextResponse.json({ error: "غير مصرح بإدارة الأقسام" }, { status: 403 });
   }
 
@@ -22,7 +22,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   const staff = await requireStaff();
-  if (!staff.permissions["categories.manage"] && !staff.isSuperAdmin) {
+  if (!staff.permissions["categories.manage"] && !staff.permissions["categories.create"] && !staff.isSuperAdmin) {
     return NextResponse.json({ error: "غير مصرح بإدارة الأقسام" }, { status: 403 });
   }
 

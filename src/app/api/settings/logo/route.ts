@@ -7,7 +7,7 @@ import { logAudit } from "@/lib/audit";
 
 export async function POST(request: Request) {
   const staff = await requireStaff();
-  if (!staff.permissions["settings.manage"]) {
+  if (!staff.permissions["settings.manage"] && !staff.permissions["settings.site"] && !staff.isSuperAdmin) {
     return NextResponse.json({ error: "غير مصرح" }, { status: 403 });
   }
 

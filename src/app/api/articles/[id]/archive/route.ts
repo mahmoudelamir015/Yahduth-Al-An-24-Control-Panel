@@ -19,6 +19,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   const isOwner = article.author_id === staff.user.id;
   const allowed =
+    staff.permissions["articles.archive"] ||
     staff.permissions["articles.delete"] ||
     staff.permissions["articles.edit"] ||
     (isOwner && staff.permissions["articles.create"]);

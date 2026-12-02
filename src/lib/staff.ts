@@ -147,6 +147,26 @@ export async function applyUserPermissions({ userId, roleId, selected }: ApplyPe
   return rows.length;
 }
 
+export async function applyDirectUserPermissions(userId: string, selected: readonly string[]) {
+  const admin = supabaseAdmin();
+  const { data: permissions, error: readError } = await admin.from("permissions").select("id,slug");
+  if (readError) throw new Error(readError.message);
+
+  const allowedSlugs = new Set(ALL_PERMISSIONS.map((permission) => permission.slug));
+  const selectedSet = new Set(selected);
+  const rows = ((permissions ?? []) as PermissionRow[])
+    .filter((permission) => allowedSlugs.has(permission.slug) && selectedSet.has(permission.slug))
+    .map((permission) => ({ user_id: userId, permission_id: permission.id, granted: true }));
+
+  const { error: deleteError } = await admin.from("user_permissions").delete().eq("user_id", userId);
+  if (deleteError) throw new Error(deleteError.message);
+  if (rows.length === 0) return 0;
+
+  const { error: insertError } = await admin.from("user_permissions").insert(rows);
+  if (insertError) throw new Error(insertError.message);
+  return rows.length;
+}
+
 /** صلاحيات مستخدم بعد التطبيق (للعرض في تبويب الصلاحيات). */
 export async function readUserEffective(userId: string, roleId: string): Promise<Record<string, boolean>> {
   const admin = supabaseAdmin();

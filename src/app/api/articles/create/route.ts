@@ -13,7 +13,6 @@ import { notifyPublicRevalidation } from "@/lib/revalidate";
  * والحذف بيتسجل في /api/articles/[id]/delete و /api/trash، مش من الإدخال.
  */
 const CREATE_STATUSES = ["draft", "review", "scheduled"] as const;
-const STATUSES = ["draft", "review", "scheduled", "published", "archived"] as const;
 
 /**
  * تحويل محتوى JSON (من المحرر) إلى مصفوفة عقد.
@@ -50,10 +49,14 @@ export async function POST(request: Request) {
   const content = parseContent(form.get("content"));
   const categoryId = String(form.get("categoryId") ?? "").trim();
   const statusInput = String(form.get("status") ?? "draft");
-  // published / archived تحتاج articles.publish وبتتحقق تحت؛ trash مرفوضة هنا لأي حد.
-  const allowedStatuses: readonly string[] = staff.permissions["articles.publish"]
-    ? STATUSES
-    : CREATE_STATUSES;
+  const canPublish = Boolean(staff.permissions["articles.publish"] || staff.isSuperAdmin);
+  const canSchedule = Boolean(staff.permissions["articles.schedule"] || canPublish);
+  const canArchive = Boolean(staff.permissions["articles.archive"] || canPublish);
+  const allowedStatuses: readonly string[] = [
+    ...CREATE_STATUSES.filter((value) => value !== "scheduled" || canSchedule),
+    ...(canPublish ? ["published"] : []),
+    ...(canArchive ? ["archived"] : []),
+  ];
   const status = allowedStatuses.includes(statusInput) ? statusInput : "draft";
   const isBreaking = form.get("isBreaking") === "on";
   const breakingExpiresAt = String(form.get("breakingExpiresAt") ?? "").trim();
@@ -69,14 +72,17 @@ export async function POST(request: Request) {
   if (content.length === 0) return NextResponse.json({ error: "المقال فاضي — اكتب المحتوى الأول" }, { status: 400 });
 
   // التحقق من الصلاحيات: الكاتب لا ينشر أو يجعل الخبر عاجلاً.
-  if (status === "published" && !staff.permissions["articles.publish"]) {
+  if (status === "published" && !canPublish) {
     return NextResponse.json({ error: "ليس لديك صلاحية النشر (articles.publish)" }, { status: 403 });
   }
-  if (isBreaking && !staff.permissions["articles.publish"]) {
-    return NextResponse.json({ error: "ليس لديك صلاحية تعيين خبر عاجل" }, { status: 403 });
+  if (status === "scheduled" && !canSchedule) {
+    return NextResponse.json({ error: "ليس لديك صلاحية جدولة المقالات" }, { status: 403 });
   }
-  if (isHeadline && !staff.permissions["articles.publish"]) {
-    return NextResponse.json({ error: "ليس لديك صلاحية تعيين مانشيت" }, { status: 403 });
+  if (status === "archived" && !canArchive) {
+    return NextResponse.json({ error: "ليس لديك صلاحية أرشفة المقالات" }, { status: 403 });
+  }
+  if ((isBreaking || isHeadline) && !staff.permissions["articles.feature"] && !canPublish) {
+    return NextResponse.json({ error: "ليس لديك صلاحية تعيين خبر عاجل أو مانشيت" }, { status: 403 });
   }
 
   const admin = supabaseAdmin();
@@ -135,7 +141,11 @@ export async function POST(request: Request) {
       if (status === "published") {
         await notifyPublicRevalidation({ slug: data.slug, tags: ["articles"] });
       }
-      return redirectTo(request, `/articles/edit/${data.id}?created=1`);
+      const redirectUrl = `/articles/edit/${data.id}?created=1`;
+      if (request.headers.get("accept")?.includes("application/json")) {
+        return NextResponse.json({ ok: true, redirectUrl });
+      }
+      return redirectTo(request, redirectUrl);
     }
     lastError = error?.message ?? "تعذر حفظ المقال";
     if (error?.code !== "23505") break;

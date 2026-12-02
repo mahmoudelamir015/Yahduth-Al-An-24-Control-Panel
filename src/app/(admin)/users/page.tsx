@@ -4,8 +4,8 @@ import { AdminBreadcrumbs } from "@/components/AdminBreadcrumbs";
 import { PermissionPicker } from "@/components/PermissionPicker";
 import { UserDeleteButton } from "@/components/UserDeleteButton";
 import { requireStaff } from "@/lib/auth";
-import { PERMISSION_GROUPS, ROLE_LABELS, roleLabel } from "@/lib/permissions";
-import { listPermissions, listRoles, listStaff, rolePermissionMap, userOverrideMap } from "@/lib/staff";
+import { PERMISSION_GROUPS, roleLabel } from "@/lib/permissions";
+import { listPermissions, listStaff, rolePermissionMap, userOverrideMap } from "@/lib/staff";
 
 const fieldClass = "h-11 w-full rounded-lg border border-slate-300 px-3 outline-none focus:border-red-600";
 
@@ -14,29 +14,21 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
   if (!staff.permissions["users.manage"]) redirect("/dashboard");
 
   const { edit } = await searchParams;
-  const [roles, staffRows, roleDefaults, permissionRows] = await Promise.all([
-    listRoles(),
+  const [staffRows, roleDefaults, permissionRows] = await Promise.all([
     listStaff(),
     rolePermissionMap(),
     listPermissions(),
   ]);
 
-  const rolesWithLabels = roles.map((role) => ({ ...role, name: ROLE_LABELS[role.slug] ?? role.name }));
-  const editableRoles = staff.isSuperAdmin ? rolesWithLabels : rolesWithLabels.filter((role) => role.slug !== "super_admin");
-
-  // الصلاحيات من جدول permissions مباشرة (أي صلاحية جديدة في الـ DB تظهر تلقائياً)،
-  // مع الحفاظ على ترتيب المجموعات، وأي صلاحية مش معروفة تنزل في مجموعة "أخرى".
-  const groupSlugs = new Set(PERMISSION_GROUPS.flatMap((group) => group.items.map((item) => item.slug)));
+  // الصلاحيات من جدول permissions مباشرة، مع إخفاء صلاحية هيئة التحرير القديمة.
   const knownGroups = PERMISSION_GROUPS.map((group) => ({
     label: group.label,
     items: permissionRows
+      .filter((permission) => permission.slug !== "manage_editorial_board")
       .filter((permission) => group.items.some((item) => item.slug === permission.slug))
       .map((permission) => ({ slug: permission.slug, label: permission.description || permission.slug })),
   })).filter((group) => group.items.length > 0);
-  const unknownItems = permissionRows
-    .filter((permission) => !groupSlugs.has(permission.slug))
-    .map((permission) => ({ slug: permission.slug, label: permission.description || permission.slug }));
-  const groups = unknownItems.length > 0 ? [...knownGroups, { label: "أخرى", items: unknownItems }] : knownGroups;
+  const groups = knownGroups;
 
   const editing = edit ? staffRows.find((row) => row.id === edit) ?? null : null;
   const editingOverrides = editing ? await userOverrideMap(editing.id) : {};
@@ -70,10 +62,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
               <input id="fullName" name="fullName" required defaultValue={editing.full_name ?? ""} className={fieldClass} />
             </div>
             <PermissionPicker
-              roles={editableRoles.map(({ id, name }) => ({ id, name }))}
               groups={groups}
-              roleDefaults={roleDefaults}
-              initialRoleId={editing.role_id ?? undefined}
               initialSelected={editingSelectedSlugs}
             />
             <button type="submit" className="h-11 w-fit rounded-lg bg-red-700 px-6 font-bold text-white hover:bg-red-800">
@@ -86,7 +75,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
           <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h1 className="text-2xl font-bold text-slate-900">إضافة موظف</h1>
-              <p className="mt-1 text-sm text-slate-500">اختيار الدور بيحدّد الصلاحيات الافتراضية، وتقدر تعدّل أي صلاحية من المربعات.</p>
+              <p className="mt-1 text-sm text-slate-500">حدد الصلاحيات المطلوبة للموظف من القائمة.</p>
             </div>
             <Link href="/users" className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-600 hover:bg-slate-50">
               رجوع لإدارة الموظفين
@@ -106,11 +95,8 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
               <input id="password" name="password" type="password" required minLength={8} dir="ltr" className={`${fieldClass} text-left`} />
             </div>
             <PermissionPicker
-              roles={editableRoles.map(({ id, name }) => ({ id, name }))}
               groups={groups}
-              roleDefaults={roleDefaults}
-              initialRoleId={editableRoles[0]?.id}
-              initialSelected={editableRoles[0] ? roleDefaults[editableRoles[0].id] ?? [] : []}
+              initialSelected={[]}
             />
             <button type="submit" className="h-11 w-fit rounded-lg bg-red-700 px-6 font-bold text-white hover:bg-red-800">
               إضافة الموظف

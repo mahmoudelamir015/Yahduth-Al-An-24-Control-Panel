@@ -61,14 +61,18 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!title) return NextResponse.json({ error: "العنوان مطلوب" }, { status: 400 });
   if (!categoryId) return NextResponse.json({ error: "اختر القسم" }, { status: 400 });
 
-  if (status === "published" && !staff.permissions["articles.publish"]) {
+  const canPublish = Boolean(staff.permissions["articles.publish"] || staff.isSuperAdmin);
+  if (status === "published" && !canPublish) {
     return NextResponse.json({ error: "ليس لديك صلاحية النشر (articles.publish)" }, { status: 403 });
   }
-  if (isBreaking && !staff.permissions["articles.publish"]) {
-    return NextResponse.json({ error: "ليس لديك صلاحية تعيين خبر عاجل" }, { status: 403 });
+  if (status === "scheduled" && !staff.permissions["articles.schedule"] && !canPublish) {
+    return NextResponse.json({ error: "ليس لديك صلاحية جدولة المقالات" }, { status: 403 });
   }
-  if (isHeadline && !staff.permissions["articles.publish"]) {
-    return NextResponse.json({ error: "ليس لديك صلاحية تعيين مانشيت" }, { status: 403 });
+  if (status === "archived" && !staff.permissions["articles.archive"] && !canPublish) {
+    return NextResponse.json({ error: "ليس لديك صلاحية أرشفة المقالات" }, { status: 403 });
+  }
+  if ((isBreaking || isHeadline) && !staff.permissions["articles.feature"] && !canPublish) {
+    return NextResponse.json({ error: "ليس لديك صلاحية تعيين عاجل أو مانشيت" }, { status: 403 });
   }
 
   const { data: currentFull } = await admin.from("articles").select("content").eq("id", id).maybeSingle();
@@ -114,6 +118,22 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return NextResponse.json({ error: message }, { status: 400 });
   }
 
+  const pendingMediaRaw = form.get("pendingMedia");
+  if (typeof pendingMediaRaw === "string") {
+    try {
+      const mediaIds = [...new Set((JSON.parse(pendingMediaRaw) as unknown[]).filter((value): value is string => typeof value === "string"))];
+      if (mediaIds.length) {
+        const { error: mediaError } = await admin.from("article_media").upsert(
+          mediaIds.map((mediaId, position) => ({ article_id: id, media_id: mediaId, position })),
+          { onConflict: "article_id,media_id" },
+        );
+        if (mediaError) return NextResponse.json({ error: mediaError.message }, { status: 400 });
+      }
+    } catch {
+      return NextResponse.json({ error: "قائمة الوسائط المرتبطة غير صالحة" }, { status: 400 });
+    }
+  }
+
   await logAudit({
     actor: { id: staff.user.id },
     action: row.status === status ? "article.update" : `article.status.${status}`,
@@ -130,5 +150,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     await notifyPublicRevalidation({ slug: row.slug, tags: ["articles"] });
   }
 
-  return redirectTo(request, `/articles/edit/${id}?saved=1`);
+  const redirectUrl = `/articles/edit/${id}?saved=1`;
+  if (request.headers.get("accept")?.includes("application/json")) {
+    return NextResponse.json({ ok: true, redirectUrl });
+  }
+  return redirectTo(request, redirectUrl);
 }

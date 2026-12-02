@@ -7,7 +7,10 @@ import { supabaseAdmin } from "@/lib/supabase-server";
 
 export default async function SettingsPage() {
   const staff = await requireStaff();
-  if (!staff.permissions["settings.manage"]) redirect("/dashboard");
+  const canEditSite = Boolean(staff.permissions["settings.manage"] || staff.permissions["settings.site"] || staff.isSuperAdmin);
+  const canEditMaintenance = Boolean(staff.permissions["settings.manage"] || staff.permissions["settings.maintenance"] || staff.isSuperAdmin);
+  const canEditAppearance = Boolean(staff.permissions["settings.manage"] || staff.permissions["settings.appearance"] || staff.isSuperAdmin);
+  if (!canEditSite && !canEditMaintenance && !canEditAppearance) redirect("/dashboard");
 
   const admin = supabaseAdmin();
   // أعمدة الصيانة بتيجي من migration 0019. لو لسه متطبقتش على البيئة، الـ select
@@ -44,19 +47,19 @@ export default async function SettingsPage() {
       <AdminBreadcrumbs />
       <h1 className="text-2xl font-bold text-slate-900">إعدادات الموقع</h1>
 
-      <Link href="/settings/appearance" className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-5 transition-colors hover:border-red-200 hover:bg-red-50">
+      {canEditAppearance && <Link href="/settings/appearance" className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-5 transition-colors hover:border-red-200 hover:bg-red-50">
         <span><span className="block font-bold text-slate-900">المظهر والألوان</span><span className="mt-1 block text-sm text-slate-500">ألوان الهيدر والأزرار وشريط العاجل، وإظهار بطاقات الكتّاب.</span></span>
         <span className="font-bold text-red-700">فتح</span>
-      </Link>
+      </Link>}
 
-      <form action="/api/settings/logo" method="post" encType="multipart/form-data" className="rounded-xl border border-slate-200 bg-white p-6">
+      {canEditSite && <form action="/api/settings/logo" method="post" encType="multipart/form-data" className="rounded-xl border border-slate-200 bg-white p-6">
         <h2 className="mb-4 font-bold text-slate-900">لوجو الموقع</h2>
         {settings?.logo_url && <Image src={settings.logo_url} alt="اللوجو الحالي" width={220} height={100} unoptimized className="mb-4 h-auto w-44 object-contain" />}
         <input name="logo" type="file" accept="image/png,image/jpeg,image/webp" required className="mb-4 block w-full text-sm" />
         <button type="submit" className="h-10 rounded-lg bg-red-700 px-4 font-bold text-white">رفع اللوجو</button>
-      </form>
+      </form>}
 
-      <form action="/api/settings/maintenance" method="post" className="rounded-xl border border-slate-200 bg-white p-6">
+      {canEditMaintenance && <form action="/api/settings/maintenance" method="post" className="rounded-xl border border-slate-200 bg-white p-6">
         <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="font-bold text-slate-900">وضع الصيانة</h2>
@@ -114,9 +117,9 @@ export default async function SettingsPage() {
           حفظ إعدادات الصيانة
         </button>
         </fieldset>
-      </form>
+      </form>}
 
-      <form action="/api/settings/update" method="post" className="space-y-5 rounded-xl border border-slate-200 bg-white p-6">
+      {canEditSite && <form action="/api/settings/update" method="post" className="space-y-5 rounded-xl border border-slate-200 bg-white p-6">
         <label className="flex items-center justify-between gap-4">
           <span className="font-medium text-slate-800">شريط الأخبار العاجلة</span>
           <input name="breakingEnabled" type="checkbox" defaultChecked={settings?.breaking_enabled ?? true} className="h-5 w-5 accent-red-700" />
@@ -130,7 +133,7 @@ export default async function SettingsPage() {
           <input id="searchPlaceholder" name="searchPlaceholder" defaultValue={settings?.search_placeholder ?? "ابحث في الأخبار"} className="h-11 w-full rounded-lg border border-slate-300 px-3 outline-none focus:border-red-600" />
         </div>
         <button type="submit" className="h-10 rounded-lg bg-red-700 px-5 font-bold text-white">حفظ الإعدادات</button>
-      </form>
+      </form>}
     </section>
   );
 }
