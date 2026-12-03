@@ -1,7 +1,7 @@
 import Image from "next/image";
 import { redirect } from "next/navigation";
 import { diagnoseAuth, getCurrentStaff } from "@/lib/auth";
-import { LoginTabs } from "@/components/LoginTabs";
+import { PasswordField } from "@/components/PasswordField";
 import { configHint, supabaseEnv } from "@/lib/supabase-config";
 import { panelLogoUrl } from "@/lib/panel-logo";
 
@@ -14,8 +14,8 @@ const MESSAGES: Record<string, string> = {
   auth: "رفضت خدمة الدخول العملية أو فشلت خطوة بعد الدخول.",
 };
 
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string; detail?: string; tab?: string }> }) {
-  const { error, detail, tab } = await searchParams;
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string; detail?: string }> }) {
+  const { error, detail } = await searchParams;
   const staff = await getCurrentStaff();
   if (staff) redirect("/dashboard");
 
@@ -28,7 +28,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
 
   return (
     <main className="flex min-h-screen items-center justify-center px-4">
-    <div className="glass-strong w-full max-w-md rounded-2xl p-8 shadow-sm">
+    <form action="/api/auth/login" method="post" className="glass-strong w-full max-w-md rounded-2xl p-8 shadow-sm">
         <div className="mb-6 flex justify-center">
           <Image src={logoUrl} alt="لوجو يحدث الآن 24" width={1360} height={768} unoptimized className="h-auto w-52 mix-blend-multiply" priority />
         </div>
@@ -61,8 +61,12 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           </div>
         )}
 
-        <LoginTabs initialTab={tab === "phone" ? "phone" : "email"} />
-      </div>
+        <label className="mb-2 block text-sm font-medium text-slate-700" htmlFor="email">البريد الإلكتروني</label>
+        <input id="email" name="email" type="email" required dir="ltr" className="field mb-4 text-left" />
+        <label className="mb-2 block text-sm font-medium text-slate-700" htmlFor="password">كلمة المرور</label>
+        <PasswordField />
+        <button type="submit" className="h-11 w-full rounded-lg bg-red-700 font-bold text-white transition hover:bg-red-800">دخول</button>
+      </form>
     </main>
   );
 }

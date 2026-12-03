@@ -2,13 +2,12 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { normalizeEgyptianPhone } from "@/lib/phone";
 
 /**
- * مزامنة رقم الموبايل بين profiles و auth.users.
+ * حفظ رقم موبايل الموظف في profiles.phone.
  *
- * الدخول بالرقم بيتم من Supabase Auth (signInWithPassword({ phone }))، فالرقم
- * لازم يكون موجود في auth.users. وبنحفظه كمان في profiles عشان اللوحة تعرضه.
+ * الدخول بقى بالبريد وكلمة المرور لكل الموظفين (اتأكد قرار المالك)، فالرقم
+ * هنا بيانات تواصل للوحة بس، ومش بنكتبه في auth.users خلاص.
  *
- * الرقم الفاضي = مسح الرقم من الاتنين (الموظف يرجع يدخل بالبريد بس).
- * أي رقم غير صالح = خطأ واضح، ومفيش كتابة في أي مكان.
+ * الرقم الفاضي = مسح الرقم. أي رقم غير صالح = خطأ واضح بدون كتابة.
  */
 export interface PhoneSyncResult {
   ok: boolean;
@@ -22,12 +21,10 @@ export async function syncStaffPhone(
   rawPhone: string,
 ): Promise<PhoneSyncResult> {
   const trimmed = rawPhone.trim();
+
   if (trimmed.length === 0) {
-    const { error: authError } = await admin.auth.admin.updateUserById(userId, { phone: "" });
-    if (authError && !/phone/i.test(authError.message)) {
-      return { ok: false, phone: null, error: authError.message };
-    }
-    await admin.from("profiles").update({ phone: null }).eq("id", userId);
+    const { error } = await admin.from("profiles").update({ phone: null }).eq("id", userId);
+    if (error) return { ok: false, phone: null, error: error.message };
     return { ok: true, phone: null };
   }
 
@@ -36,20 +33,14 @@ export async function syncStaffPhone(
     return { ok: false, phone: null, error: "رقم الموبايل غير صالح. مثال: 01012345678" };
   }
 
-  // auth.users الأول: لو Supabase رفض (رقم مستخدم عند موظف تاني) مانكتبش في profiles.
-  const { error: authError } = await admin.auth.admin.updateUserById(userId, { phone });
-  if (authError) {
-    const duplicate = /already|registered|exists|duplicate/i.test(authError.message);
+  const { error } = await admin.from("profiles").update({ phone }).eq("id", userId);
+  if (error) {
+    const duplicate = /duplicate|unique|already/i.test(error.message) || error.code === "23505";
     return {
       ok: false,
       phone: null,
-      error: duplicate ? "الرقم مستخدم بالفعل عند موظف آخر" : authError.message,
+      error: duplicate ? "الرقم مستخدم بالفعل عند موظف آخر" : error.message,
     };
-  }
-
-  const { error: profileError } = await admin.from("profiles").update({ phone }).eq("id", userId);
-  if (profileError) {
-    return { ok: false, phone: null, error: profileError.message };
   }
   return { ok: true, phone };
 }

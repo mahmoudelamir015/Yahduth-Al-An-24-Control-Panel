@@ -14,7 +14,8 @@ const formatNumber = new Intl.NumberFormat("ar-EG");
 export default async function DashboardPage() {
   const staff = await requireStaff();
   const role = staff.profile.roles as unknown as { name: string; slug: string } | null;
-  const canViewAnalytics = Boolean(staff.permissions["analytics.view"]);
+  // السوبر أدمن بيشوف كل حاجة، زي باقي الصفحات (media / articles / users).
+  const canViewAnalytics = Boolean(staff.permissions["analytics.view"] || staff.isSuperAdmin);
   const panelLogo = await panelLogoUrl();
   const admin = supabaseAdmin();
   const [{ data, error }, drafts, reviews] = await Promise.all([
@@ -23,6 +24,8 @@ export default async function DashboardPage() {
     admin.from("articles").select("id", { count: "exact", head: true }).eq("status", "review"),
   ]);
   const analytics = error || !data ? emptyAnalytics : data as Analytics;
+  // لو الصلاحية موجودة والدالة رجّعت خطأ، بنوريه بدل ما الأرقام تفضل أصفار.
+  const analyticsError = canViewAnalytics && error ? error.message : null;
   const name = staff.profile.full_name || staff.profile.email;
   const lastLogin = staff.user.last_sign_in_at
     ? new Intl.DateTimeFormat("ar-EG", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Cairo" }).format(new Date(staff.user.last_sign_in_at))
@@ -41,10 +44,12 @@ export default async function DashboardPage() {
       <p className="rounded-xl bg-white px-4 py-3 text-sm leading-7 text-slate-600 shadow-sm ring-1 ring-slate-100">عندك <strong className="text-slate-900">{formatNumber.format(drafts.count ?? 0)}</strong> مقالات مسودة، و <strong className="text-slate-900">{formatNumber.format(reviews.count ?? 0)}</strong> في المراجعة.</p>
     </article>
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{cards.map(({ label, value, icon: Icon, tone }) => <article key={label} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><div className="flex items-center justify-between"><div><p className="text-sm font-medium text-slate-500">{label}</p><p className="mt-2 text-3xl font-extrabold text-slate-900">{formatNumber.format(value)}</p></div><span className={`flex h-11 w-11 items-center justify-center rounded-xl ${tone}`}><Icon size={22} /></span></div></article>)}</div>
-    {canViewAnalytics ? (
-      <AnalyticsChartsLazy dailyViews={analytics.daily_views} categories={analytics.category_distribution} trafficSources={analytics.traffic_sources} />
-    ) : (
+    {!canViewAnalytics ? (
       <p className="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-500">عرض الإحصائيات التفصيلية متاح لمن لديه صلاحية analytics.view.</p>
+    ) : analyticsError ? (
+      <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-800">تعذر تحميل الإحصائيات: {analyticsError}</p>
+    ) : (
+      <AnalyticsChartsLazy dailyViews={analytics.daily_views} categories={analytics.category_distribution} trafficSources={analytics.traffic_sources} />
     )}
     <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
       <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4"><h2 className="font-bold text-slate-900">مشاهدات المقالات</h2><span className="text-xs text-slate-500">الأكثر مشاهدة</span></div>

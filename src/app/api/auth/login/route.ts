@@ -3,7 +3,6 @@ import { NextResponse } from "next/server";
 import { requestOrigin } from "@/lib/redirect";
 import { networkErrorCode, supabaseEnv } from "@/lib/supabase-config";
 import { supabaseAdmin } from "@/lib/supabase-server";
-import { normalizeEgyptianPhone } from "@/lib/phone";
 
 /** تحويل مع الاحتفاظ بالكوكيز اللي بيحطها Supabase على نفس الرد. */
 function redirectTo(request: Request, path: string) {
@@ -23,14 +22,8 @@ function redirectTo(request: Request, path: string) {
  */
 export async function POST(request: Request) {
   const form = await request.formData();
-  const mode = String(form.get("mode") ?? "email") === "phone" ? "phone" : "email";
   const email = String(form.get("email") ?? "").trim();
   const password = String(form.get("password") ?? "");
-  // الموبايل من غير كلمة مرور مرفوض دايماً — مفيش دخول برقم لوحده.
-  const phone = mode === "phone" ? normalizeEgyptianPhone(String(form.get("phone") ?? "")) : null;
-  if (mode === "phone" && (!phone || password.length === 0)) {
-    return redirectTo(request, "/login?tab=phone&error=invalid");
-  }
 
   if (!supabaseEnv.url || !supabaseEnv.anonKey) {
     return redirectTo(request, "/login?error=config");
@@ -53,13 +46,10 @@ export async function POST(request: Request) {
 
   let result: Awaited<ReturnType<typeof supabase.auth.signInWithPassword>>;
   try {
-    result =
-      mode === "phone" && phone
-        ? await supabase.auth.signInWithPassword({ phone, password })
-        : await supabase.auth.signInWithPassword({ email, password });
+    result = await supabase.auth.signInWithPassword({ email, password });
   } catch (thrown) {
     const code = networkErrorCode(thrown) ?? "UNKNOWN";
-    console.error("[login] auth request threw", { mode, identifier: mode === "phone" ? phone : email, code, message: thrown instanceof Error ? thrown.message : String(thrown) });
+    console.error("[login] auth request threw", { identifier: email, code, message: thrown instanceof Error ? thrown.message : String(thrown) });
     return redirectTo(request, `/login?error=network&detail=${encodeURIComponent(code)}`);
   }
 
@@ -67,15 +57,14 @@ export async function POST(request: Request) {
   if (error || !data.user) {
     const code = error?.code ?? (error?.status === 400 ? "invalid_credentials" : "auth");
     const network = code === "auth_retryable" || networkErrorCode(error) !== null || error?.status === 0 || error?.name === "AuthRetryableFetchError";
-    console.error("[login] signIn failed", { mode, identifier: mode === "phone" ? phone : email, code, status: error?.status ?? null, message: error?.message ?? null });
+    console.error("[login] signIn failed", { identifier: email, code, status: error?.status ?? null, message: error?.message ?? null });
 
-    const tab = mode === "phone" ? "tab=phone&" : "";
     if (network) {
-      return redirectTo(request, `/login?${tab}error=network&detail=${encodeURIComponent(networkErrorCode(error) ?? code)}`);
+      return redirectTo(request, `/login?error=network&detail=${encodeURIComponent(networkErrorCode(error) ?? code)}`);
     }
     const reason = code === "email_not_confirmed" ? "unconfirmed" : code === "invalid_credentials" ? "invalid" : "auth";
     const detail = reason === "auth" ? `&detail=${encodeURIComponent(error?.message ?? code)}` : "";
-    return redirectTo(request, `/login?${tab}error=${reason}${detail}`);
+    return redirectTo(request, `/login?error=${reason}${detail}`);
   }
 
   const admin = supabaseAdmin();
