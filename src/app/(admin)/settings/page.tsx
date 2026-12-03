@@ -5,6 +5,7 @@ import { AdminBreadcrumbs } from "@/components/AdminBreadcrumbs";
 import { requireStaff } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase-server";
 import { PanelLogoForm } from "@/components/PanelLogoForm";
+import { AdsenseSettingsForm } from "@/components/AdsenseSettingsForm";
 import { DEFAULT_PANEL_LOGO, panelLogoUrl } from "@/lib/panel-logo";
 
 export default async function SettingsPage() {
@@ -44,6 +45,17 @@ export default async function SettingsPage() {
   }
   const maintenanceReady = !withMaintenance.error;
 
+  // إعدادات أدسنس (migration 0033) — أعمدة منفصلة عشان لو مش متطبقة ماتكسرش الصفحة.
+  const adsenseResult = staff.isSuperAdmin
+    ? await admin
+        .from("site_settings")
+        .select("adsense_publisher_id, adsense_enabled")
+        .eq("id", true)
+        .maybeSingle<{ adsense_publisher_id: string | null; adsense_enabled: boolean | null }>()
+    : { data: null, error: null };
+  const adsenseReady = !adsenseResult.error;
+  const adsenseRow = adsenseResult.data;
+
   const panelLogo = staff.isSuperAdmin ? await panelLogoUrl() : DEFAULT_PANEL_LOGO;
   return (
     <section className="max-w-3xl space-y-6">
@@ -63,6 +75,14 @@ export default async function SettingsPage() {
       </form>}
 
       {staff.isSuperAdmin && <PanelLogoForm current={panelLogo} isDefault={panelLogo === DEFAULT_PANEL_LOGO} />}
+
+      {staff.isSuperAdmin && (
+        <AdsenseSettingsForm
+          publisherId={adsenseRow?.adsense_publisher_id ?? ""}
+          enabled={adsenseRow?.adsense_enabled === true}
+          ready={adsenseReady}
+        />
+      )}
 
       {canEditMaintenance && <form action="/api/settings/maintenance" method="post" className="rounded-xl border border-slate-200 bg-white p-6">
         <div className="mb-4 flex flex-wrap items-start justify-between gap-3">

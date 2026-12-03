@@ -48,6 +48,12 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     ],
   },
   {
+    label: "الإعلانات",
+    items: [
+      { slug: "ads.manage", label: "إدارة الإعلانات" },
+    ],
+  },
+  {
     label: "الإدارة",
     items: [
       { slug: "users.manage", label: "إدارة المستخدمين" },

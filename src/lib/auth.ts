@@ -32,6 +32,7 @@ const PERMISSION_SLUGS = [
   "settings.site",
   "settings.appearance",
   "settings.maintenance",
+  "ads.manage",
 ] as const;
 
 export interface AuthDiagnostics {

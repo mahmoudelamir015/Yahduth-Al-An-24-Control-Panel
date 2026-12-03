@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { LayoutDashboard, Users, UserCircle, Settings, Palette, LogOut, FileText, Mail, Newspaper, Loader2, Menu, X, Tags, Archive, Trash2, MessageSquare, Image as ImageIcon, ScrollText } from "lucide-react";
+import { LayoutDashboard, Users, UserCircle, Settings, Palette, LogOut, FileText, Mail, Newspaper, Loader2, Menu, X, Tags, Archive, Trash2, MessageSquare, Image as ImageIcon, ScrollText, Megaphone } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { useAutoRefresh } from "@/components/use-auto-refresh";
@@ -85,6 +85,7 @@ export function AdminShell({ fullName, avatarUrl, roleName, permissions, panelLo
     { href: "/articles/archived", label: "الأرشيف", icon: Archive, show: Boolean(permissions["archive.view"] || permissions["articles.edit"] || permissions["articles.publish"] || permissions["articles.delete"] || roleName === "مدير عام" || roleName === "Super Admin"), countKey: "archived" as const },
     { href: "/trash", label: "سلة المحذوفات", icon: Trash2, show: Boolean(permissions["trash.view"] || roleName === "مدير عام" || roleName === "Super Admin"), countKey: "trash" as const },
     { href: "/comments", label: "التعليقات", icon: MessageSquare, show: permissions["comments.moderate"], countKey: "commentsPending" as const },
+    { href: "/ads", label: "الإعلانات", icon: Megaphone, show: Boolean(permissions["ads.manage"] || roleName === "مدير عام" || roleName === "Super Admin"), countKey: null },
     { href: "/media", label: "مكتبة الوسائط", icon: ImageIcon, show: permissions["media.upload"] || permissions["media.manage"] || permissions["media.delete"] || roleName === "مدير عام" || roleName === "Super Admin", countKey: "media" as const },
     { href: "/audit", label: "سجل العمليات", icon: ScrollText, show: permissions["audit.view"], countKey: null },
     { href: "/users", label: "الموظفون", icon: Users, show: permissions["users.manage"], countKey: null },
