@@ -90,7 +90,7 @@ export function AdminShell({ fullName, avatarUrl, roleName, permissions, panelLo
     { href: "/media", label: "مكتبة الوسائط", icon: ImageIcon, show: permissions["media.upload"] || permissions["media.manage"] || permissions["media.delete"] || roleName === "مدير عام" || roleName === "Super Admin", countKey: "media" as const },
     { href: "/audit", label: "سجل العمليات", icon: ScrollText, show: permissions["audit.view"], countKey: null },
     { href: "/users", label: "الموظفون", icon: Users, show: permissions["users.manage"], countKey: null },
-    { href: "/pages", label: "إدارة الصفحات", icon: FileText, show: permissions["pages.manage"], countKey: null },
+    { href: "/pages", label: "الصفحات", icon: FileText, show: Boolean(permissions["pages.manage"] || roleName === "مدير عام" || roleName === "Super Admin"), countKey: null },
     { href: "/messages", label: "رسائل اتصل بنا", icon: Mail, show: permissions["messages.manage"], countKey: "messages" as const },
     { href: "/settings", label: "الإعدادات", icon: Settings, show: permissions["settings.manage"] || permissions["settings.site"] || permissions["settings.maintenance"] || permissions["settings.appearance"], countKey: null },
     { href: "/editorial-board", label: "هيئة التحرير", icon: Users, show: permissions["settings.manage"] || permissions["manage_editorial_board"] || roleName === "مدير عام" || roleName === "Super Admin", countKey: null },

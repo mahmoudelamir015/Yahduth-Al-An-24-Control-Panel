@@ -2,29 +2,64 @@
 <html lang="ar" dir="rtl">
   <head>
     <meta charset="utf-8" />
-    <title>محرر HTML بسيط</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>محرر الصفحات</title>
     <style>
-      body { font-family: system-ui, "Segoe UI", Tahoma, sans-serif; background: #f1f5f9; margin: 0; padding: 24px; }
-      .card { max-width: 1100px; margin: 0 auto; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; }
-      label { display: block; font-weight: 600; margin-bottom: 6px; color: #0f172a; }
-      input[type="text"], textarea { width: 100%; box-sizing: border-box; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px; font: inherit; }
-      textarea { min-height: 460px; font-family: ui-monospace, Consolas, monospace; font-size: 13px; line-height: 1.7; direction: ltr; }
-      .preview { border: 1px dashed #cbd5e1; border-radius: 8px; padding: 16px; min-height: 200px; line-height: 1.9; direction: rtl; }
+      :root { color-scheme: light; }
+      body { font-family: system-ui, "Segoe UI", Tahoma, sans-serif; background: #f1f5f9; margin: 0; padding: 16px; }
+      .card { max-width: 1100px; margin: 0 auto; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; }
+      h1 { font-size: 20px; margin: 0 0 4px; color: #0f172a; }
+      .hint { font-size: 13px; color: #64748b; margin: 0 0 16px; line-height: 1.8; }
+      label { display: block; font-weight: 600; margin-bottom: 6px; color: #0f172a; font-size: 14px; }
+      input[type="text"], select, textarea { width: 100%; box-sizing: border-box; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px; font: inherit; background: #fff; }
+      textarea { min-height: 420px; font-size: 15px; line-height: 1.9; direction: rtl; }
+      textarea.html-mode { font-family: ui-monospace, Consolas, monospace; font-size: 13px; line-height: 1.7; direction: ltr; }
+      .preview { border: 1px dashed #cbd5e1; border-radius: 8px; padding: 16px; min-height: 220px; line-height: 1.9; direction: rtl; overflow-wrap: anywhere; }
+      .preview h2 { font-size: 18px; margin: 16px 0 8px; }
+      .preview p { margin: 0 0 12px; }
+      .preview ul { margin: 0 0 12px; padding-inline-start: 22px; }
       .row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
-      button { background: #b91c1c; color: #fff; border: 0; border-radius: 8px; padding: 10px 18px; font: inherit; font-weight: 700; cursor: pointer; }
+      .row.editor { grid-template-columns: 1fr 1fr; }
+      .row-status { grid-template-columns: 1fr 220px; }
+      button { background: #b91c1c; color: #fff; border: 0; border-radius: 8px; padding: 11px 18px; font: inherit; font-weight: 700; cursor: pointer; }
       button.secondary { background: #fff; color: #334155; border: 1px solid #cbd5e1; }
       button:disabled { opacity: .6; cursor: not-allowed; }
-      .actions { display: flex; gap: 10px; align-items: center; margin-top: 16px; }
+      .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 16px; }
       .status { font-size: 14px; color: #475569; }
       .status.error { color: #b91c1c; font-weight: 700; }
       .status.ok { color: #15803d; font-weight: 700; }
+      .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 8px; }
+      .switch { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: #334155; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 999px; padding: 6px 12px; }
+      .switch input { width: 16px; height: 16px; accent-color: #b91c1c; }
+      .back { font-size: 13px; color: #b91c1c; text-decoration: none; font-weight: 700; }
       code { background: #f1f5f9; padding: 1px 5px; border-radius: 4px; }
+      @media (max-width: 860px) {
+        body { padding: 10px; }
+        .card { padding: 14px; }
+        .row, .row.editor, .row-status { grid-template-columns: 1fr; }
+        textarea { min-height: 300px; }
+        button { width: 100%; }
+        .actions { gap: 8px; }
+      }
     </style>
   </head>
   <body>
     <div class="card">
+      <h1>محرر الصفحات</h1>
+      <p class="hint">
+        تعديل صفحات الموقع الثابتة (سياسة الخصوصية، شروط الاستخدام، من نحن، اتصل بنا). اكتب نص عادي وسطر فاضي بين كل فقرة —
+        الموقع هيحوّله لفقرات تلقائياً. لو محتاج تحكم أدق، شغّل «تحرير كـ HTML».
+      </p>
+      <div class="toolbar">
+        <label class="switch" for="page-select" style="margin:0;">الصفحة:
+          <select id="page-select" style="width:auto; padding:6px 8px;"></select>
+        </label>
+        <a class="back" href="/pages">↩ رجوع لقائمة الصفحات</a>
+      </div>
+
       <form id="page-form" method="post" action="/api/pages/update">
         <input type="hidden" name="id" id="id" />
+        <input type="hidden" name="content" id="content-html" />
         <div class="row">
           <div>
             <label for="title">العنوان</label>
@@ -32,10 +67,10 @@
           </div>
           <div>
             <label for="slug">اسم الصفحة (slug)</label>
-            <input type="text" name="slug" id="slug" required />
+            <input type="text" name="slug" id="slug" required dir="ltr" />
           </div>
         </div>
-        <div class="row" style="grid-template-columns: 1fr 220px;">
+        <div class="row row-status">
           <div>
             <label for="publishedBox">الحالة</label>
             <label style="font-weight: 400; display: flex; align-items: center; gap: 8px;">
@@ -49,17 +84,27 @@
             <p id="updatedAt" class="status" style="margin: 4px 0 0;">—</p>
           </div>
         </div>
-        <div class="row">
+
+        <div class="row editor">
           <div>
-            <label for="content">محتوى الصفحة (HTML)</label>
-            <textarea name="content" id="content" spellcheck="false"></textarea>
-            <p class="status">اكتب HTML بسيط: <code>&lt;p&gt;</code> فقرة، <code>&lt;h2&gt;</code> عنوان، <code>&lt;ul&gt;&lt;li&gt;</code> قائمة، <code>&lt;strong&gt;</code> عريض، <code>&lt;a href="..."&gt;</code> رابط.</p>
+            <div class="toolbar" style="justify-content: space-between;">
+              <label for="content" style="margin:0;">محتوى الصفحة</label>
+              <label class="switch" for="htmlMode" style="margin:0;">
+                <input type="checkbox" id="htmlMode" />
+                <span>تحرير كـ HTML</span>
+              </label>
+            </div>
+            <textarea id="content" spellcheck="true"></textarea>
+            <p class="status" id="mode-hint" style="margin: 6px 0 0;">
+              نص عادي: سطر فاضي = فقرة جديدة. ابدأ السطر بـ <code>## </code> لعنوان، و<code>- </code> لنقطة في قائمة.
+            </p>
           </div>
           <div>
             <label>معاينة مباشرة</label>
             <div id="preview" class="preview"></div>
           </div>
         </div>
+
         <div class="actions">
           <button type="submit" id="save">حفظ التعديلات</button>
           <button type="button" class="secondary" id="preview-btn">تحديث المعاينة</button>
@@ -75,30 +120,122 @@
         var current = rows.filter(function (row) { return row.slug === currentSlug; })[0] || rows[0];
         var statusEl = document.getElementById("status");
         var preview = document.getElementById("preview");
+        var contentEl = document.getElementById("content");
+        var htmlField = document.getElementById("content-html");
+        var htmlMode = document.getElementById("htmlMode");
+        var modeHint = document.getElementById("mode-hint");
+        var select = document.getElementById("page-select");
+
         if (!current) {
           statusEl.textContent = "لا توجد صفحات. أضف صفاً في جدول pages أولاً.";
           document.getElementById("save").disabled = true;
           return;
         }
+
+        rows.forEach(function (row) {
+          var option = document.createElement("option");
+          option.value = row.slug;
+          option.textContent = row.title + " (" + row.slug + ")";
+          if (row.slug === current.slug) option.selected = true;
+          select.appendChild(option);
+        });
+        select.addEventListener("change", function () {
+          location.href = "?slug=" + encodeURIComponent(select.value);
+        });
+
         document.getElementById("id").value = current.id;
         document.getElementById("title").value = current.title;
         document.getElementById("slug").value = current.slug;
         document.getElementById("publishedBox").checked = !!current.is_published;
-        document.getElementById("content").value = current.content || "";
         document.getElementById("updatedAt").textContent = current.updated_at ? new Date(current.updated_at).toLocaleString("ar-EG") : "—";
-        if (params.get("saved") === "1") {
-          statusEl.textContent = "تم حفظ التعديلات بنجاح.";
-          statusEl.className = "status ok";
+
+        function escapeHtml(text) {
+          return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
         }
+
+        function textToHtml(text) {
+          var blocks = String(text || "").replace(/\r\n/g, "\n").split(/\n{2,}/);
+          var out = [];
+          blocks.forEach(function (block) {
+            var value = block.trim();
+            if (!value) return;
+            if (value.indexOf("## ") === 0) {
+              out.push("<h2>" + escapeHtml(value.slice(3)) + "</h2>");
+              return;
+            }
+            if (value.indexOf("- ") === 0) {
+              var items = value.split("\n").map(function (line) {
+                return "<li>" + escapeHtml(line.replace(/^-\s*/, "")) + "</li>";
+              }).join("");
+              out.push("<ul>" + items + "</ul>");
+              return;
+            }
+            out.push("<p>" + escapeHtml(value.replace(/\n/g, " ")) + "</p>");
+          });
+          return out.join("\n");
+        }
+
+        function htmlToText(html) {
+          var value = String(html || "")
+            .replace(/<\s*br\s*\/?>/gi, "\n")
+            .replace(/<\s*\/\s*p\s*>/gi, "\n\n")
+            .replace(/<\s*h[1-6][^>]*>/gi, "\n## ")
+            .replace(/<\s*\/\s*h[1-6]\s*>/gi, "\n\n")
+            .replace(/<\s*li[^>]*>/gi, "\n- ")
+            .replace(/<\s*\/\s*(ul|ol)\s*>/gi, "\n\n")
+            .replace(/<[^>]+>/g, "")
+            .replace(/\n{3,}/g, "\n\n");
+          return value
+            .replace(/&nbsp;/g, " ")
+            .replace(/&amp;/g, "&")
+            .replace(/&lt;/g, "<")
+            .replace(/&gt;/g, ">")
+            .trim();
+        }
+
+        function sanitize(html) {
+          return String(html || "")
+            .replace(/<script[\s\S]*?<\/script>/gi, "")
+            .replace(/<style[\s\S]*?<\/style>/gi, "")
+            .replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+            .replace(/javascript:/gi, "");
+        }
+
         function refreshPreview() {
-          preview.textContent = document.getElementById("content").value;
+          var html = htmlMode.checked ? contentEl.value : textToHtml(contentEl.value);
+          preview.innerHTML = sanitize(html);
         }
+
+        contentEl.value = htmlToText(current.content || "");
         refreshPreview();
+
+        htmlMode.addEventListener("change", function () {
+          if (htmlMode.checked) {
+            contentEl.value = textToHtml(contentEl.value);
+            contentEl.classList.add("html-mode");
+            modeHint.innerHTML = "وضع HTML: اكتب الوسوم مباشرة. p فقرة، h2 عنوان، ul/li قائمة، a رابط.";
+          } else {
+            contentEl.value = htmlToText(contentEl.value);
+            contentEl.classList.remove("html-mode");
+            modeHint.innerHTML = "نص عادي: سطر فاضي = فقرة جديدة. ابدأ السطر بـ ## لعنوان، و- لنقطة في قائمة.";
+          }
+          refreshPreview();
+        });
+
+        contentEl.addEventListener("input", refreshPreview);
         document.getElementById("preview-btn").addEventListener("click", refreshPreview);
+
         document.getElementById("page-form").addEventListener("submit", function () {
+          htmlField.value = htmlMode.checked ? contentEl.value : textToHtml(contentEl.value);
+          contentEl.removeAttribute("name");
           statusEl.textContent = "جارٍ الحفظ...";
           statusEl.className = "status";
         });
+
+        if (params.get("saved") === "1") {
+          statusEl.textContent = "تم حفظ التعديلات بنجاح — الموقع هيعرض النص الجديد خلال دقيقة.";
+          statusEl.className = "status ok";
+        }
       })();
     </script>
   </body>

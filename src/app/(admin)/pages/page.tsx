@@ -19,7 +19,8 @@ async function listPages() {
 export default async function PagesPage() {
   const staff = await requireStaff();
 
-  if (!staff.permissions["pages.manage"]) {
+  // المدير العام دايماً يقدر يدير الصفحات، حتى لو الصلاحية مش مربوطة بدوره.
+  if (!staff.permissions["pages.manage"] && !staff.isSuperAdmin) {
     return (
       <section className="rounded-xl border border-slate-200 bg-white p-6">
         <h1 className="text-2xl font-bold text-slate-900">إدارة الصفحات</h1>
