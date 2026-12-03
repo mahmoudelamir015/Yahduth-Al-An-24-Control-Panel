@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { supabaseAdmin } from "@/lib/supabase-server";
 
 /**
@@ -9,7 +10,8 @@ import { supabaseAdmin } from "@/lib/supabase-server";
  */
 export const DEFAULT_PANEL_LOGO = "/logo-new.png";
 
-export async function panelLogoUrl(): Promise<string> {
+/** cached per-request: الـ layout وصفحة الإعدادات بيطلبوها في نفس الطلب. */
+export const panelLogoUrl = cache(async (): Promise<string> => {
   try {
     const admin = supabaseAdmin();
     const { data, error } = await admin
@@ -24,7 +26,7 @@ export async function panelLogoUrl(): Promise<string> {
   } catch {
     return DEFAULT_PANEL_LOGO;
   }
-}
+});
 
 /** هل الرابط من Cloudinary؟ (بنعرضه unoptimized لأن next/image محتاج remotePatterns). */
 export function isRemoteLogo(url: string): boolean {

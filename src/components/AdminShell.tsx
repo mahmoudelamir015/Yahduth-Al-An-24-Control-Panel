@@ -54,7 +54,8 @@ export function AdminShell({ fullName, avatarUrl, roleName, permissions, panelLo
     // فالـ fetch ده بيجيب data محدثة كل مرة المستخدم ينتقل.
     void loadCounts();
     // تحديث كل 30 ثانية.
-    const interval = window.setInterval(() => void loadCounts(), 30_000);
+    // 120 ثانية بدل 30: كل نداء بيعمل requireStaff + لحد 7 count queries على Supabase.
+    const interval = window.setInterval(() => void loadCounts(), 120_000);
     return () => window.clearInterval(interval);
   }, [loadCounts]);
 

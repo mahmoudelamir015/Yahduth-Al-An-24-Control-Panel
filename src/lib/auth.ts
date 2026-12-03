@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { redirect } from "next/navigation";
 import { networkErrorCode } from "./supabase-config";
 import { supabaseServer } from "./supabase-server";
@@ -42,7 +43,15 @@ export interface AuthDiagnostics {
   runtimeError: string | null;
 }
 
-export async function getCurrentStaff() {
+/**
+ * cache() من React: نفس النداء في نفس الطلب بيرجع نفس النتيجة.
+ *
+ * ليه؟ الـ layout بيستدعي requireStaff، وكل صفحة بتستدعيها تاني — قبل كده كان
+ * كل انتقال في اللوحة بيعمل auth.getUser() + قراءة profiles + RPC
+ * staff_permissions مرتين (6 رحلات لـ Supabase بدل 3). دلوقتي مرة واحدة
+ * للطلب الواحد، وده بيقلل زمن فتح كل صفحة.
+ */
+export const getCurrentStaff = cache(async () => {
   const supabase = await supabaseServer();
   const { data: { user }, error } = await supabase.auth.getUser();
   if (error || !user) return null;
@@ -91,7 +100,7 @@ export async function getCurrentStaff() {
     role,
     isSuperAdmin: role?.slug === "super_admin",
   };
-}
+});
 
 export async function requireStaff() {
   const staff = await getCurrentStaff();
