@@ -22,7 +22,7 @@ function safeJson(value: unknown): unknown {
 export async function logAudit(entry: AuditEntry): Promise<void> {
   try {
     const admin = supabaseAdmin();
-    await admin.from("audit_logs").insert({
+    const { error } = await admin.from("audit_logs").insert({
       actor_id: entry.actor.id,
       action: entry.action,
       target_table: entry.targetTable,
@@ -32,7 +32,9 @@ export async function logAudit(entry: AuditEntry): Promise<void> {
       ip_address: null,
       user_agent: entry.request?.headers.get("user-agent")?.slice(0, 300) ?? null,
     });
-  } catch {
-    // Audit logging must never fail an administrative operation.
+    if (error) console.error("[audit] failed to write audit log:", entry.action, error.message);
+  } catch (reason) {
+    // Audit logging must never fail an administrative operation, but it must leave a trace.
+    console.error("[audit] unexpected error while writing audit log:", entry.action, reason);
   }
 }

@@ -11,6 +11,15 @@ export interface BulkAction {
   label: string;
   /** لون الخطر للأفعال غير القابلة للرجوع بسهولة. */
   danger?: boolean;
+  /** نص تأكيد مخصص — {count} بيتستبدل بعدد الصفوف المحددة. */
+  confirmText?: string;
+  /** نص نجاح مخصص — {count} بيتستبدل بعدد الصفوف اللي اتأثرت فعلًا. */
+  successText?: string;
+}
+
+/** بيستبدل {count} بالعدد في نصوص الإجراءات المخصصة. */
+function withCount(template: string, count: number): string {
+  return template.replace(/\{count\}/g, String(count));
 }
 
 type Status = { kind: "idle" } | { kind: "running" } | { kind: "done"; message: string } | { kind: "error"; message: string };
@@ -55,8 +64,14 @@ export function BulkActionBar({
         setStatus({ kind: "error", message: payload?.error ?? "تعذر تنفيذ الإجراء." });
         return;
       }
+      const affected = payload.affected ?? count;
       bulkSelection.clear();
-      setStatus({ kind: "done", message: `تم تنفيذ «${action.label}» على ${payload.affected ?? count} ${entityLabel}.` });
+      setStatus({
+        kind: "done",
+        message: action.successText
+          ? withCount(action.successText, affected)
+          : `تم تنفيذ «${action.label}» على ${affected} ${entityLabel}.`,
+      });
       router.refresh();
       window.setTimeout(() => setStatus({ kind: "idle" }), 4000);
     } catch {
@@ -99,11 +114,13 @@ export function BulkActionBar({
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4" role="dialog" aria-modal="true" aria-labelledby="bulk-confirm-title">
           <div className="w-full max-w-md rounded-xl bg-white p-5 shadow-xl">
             <div className="flex items-start gap-3">
-              <span className="rounded-full bg-amber-50 p-2 text-amber-600"><AlertTriangle size={20} aria-hidden /></span>
+              <span className={`rounded-full p-2 ${pending.danger ? "bg-red-50 text-red-600" : "bg-amber-50 text-amber-600"}`}>
+                <AlertTriangle size={20} aria-hidden />
+              </span>
               <div>
                 <h2 id="bulk-confirm-title" className="font-bold text-slate-900">تأكيد «{pending.label}»</h2>
                 <p className="mt-1 text-sm leading-6 text-slate-600">
-                  هيتنفّذ الإجراء على {count} {entityLabel}. متأكد؟
+                  {pending.confirmText ? withCount(pending.confirmText, count) : `هيتنفّذ الإجراء على ${count} ${entityLabel}. متأكد؟`}
                 </p>
               </div>
             </div>

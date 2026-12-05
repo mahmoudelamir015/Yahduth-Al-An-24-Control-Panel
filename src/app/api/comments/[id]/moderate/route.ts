@@ -18,7 +18,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 
   const { id } = await params;
   const admin = supabaseAdmin();
-  const { data: previous } = await admin.from("comments").select("id,status").eq("id", id).maybeSingle();
+  const { data: previous, error: previousError } = await admin.from("comments").select("id,status").eq("id", id).maybeSingle();
+  if (previousError) return NextResponse.json({ error: `تعذر قراءة التعليق: ${previousError.message}` }, { status: 500 });
   if (!previous) return NextResponse.json({ error: "التعليق غير موجود." }, { status: 404 });
 
   const status = body.status as typeof MODERATION_STATUSES[number];
@@ -26,8 +27,6 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     status,
     approved_at: status === "approved" ? new Date().toISOString() : null,
     approved_by: status === "approved" ? staff.user.id : null,
-    moderated_by: staff.user.id,
-    moderated_at: new Date().toISOString(),
   }).eq("id", id).select("id,status").maybeSingle();
   if (error || !data) return NextResponse.json({ error: error?.message ?? "تعذر تحديث التعليق." }, { status: 400 });
 

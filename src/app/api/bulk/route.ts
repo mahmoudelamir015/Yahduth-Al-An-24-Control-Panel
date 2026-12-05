@@ -11,12 +11,13 @@ import { notifyPublicRevalidation } from "@/lib/revalidate";
  * حسب الصلاحية: موظف عنده articles.edit بس يقدر يأرشف مقالاته هو، والباقي
  * بيتخطى ويترجع في العدّاد.
  *
- * الحذف النهائي مش موجود هنا عمداً — بيتم من /trash بواسطة المدير العام فقط.
+ * الحذف النهائي (hard_delete) بيتم من هنا كمان، لكن بشروط أضيق: المدير العام
+ * فقط، وعلى مقالات في سلة المحذوفات فقط — نفس قواعد /api/trash/[id].
  */
 
 const MAX_IDS = 100;
 
-const ARTICLE_ACTIONS = ["publish", "archive", "trash", "restore"] as const;
+const ARTICLE_ACTIONS = ["publish", "archive", "trash", "restore", "hard_delete"] as const;
 const CATEGORY_ACTIONS = ["activate", "deactivate"] as const;
 type ArticleAction = (typeof ARTICLE_ACTIONS)[number];
 type CategoryAction = (typeof CATEGORY_ACTIONS)[number];
@@ -95,6 +96,10 @@ export async function POST(request: Request) {
   if (articleAction === "archive" && !canEdit && !canDelete && !staff.permissions["articles.create"]) {
     return NextResponse.json({ error: "ليس لديك صلاحية أرشفة المقالات" }, { status: 403 });
   }
+  // الحذف النهائي للمدير العام فقط — نفس قاعدة الحذف الفردي في /api/trash/[id].
+  if (articleAction === "hard_delete" && !staff.isSuperAdmin) {
+    return NextResponse.json({ error: "الحذف النهائي متاح للمدير العام فقط" }, { status: 403 });
+  }
 
   const { data, error: readError } = await admin
     .from("articles")
@@ -143,6 +148,39 @@ export async function POST(request: Request) {
       ok: true,
       affected: fromTrash.length + fromArchive.length,
       skipped: rows.length - allowedRows.length,
+    });
+  }
+
+  // الحذف النهائي: بيتم على مقالات السلة بس، مرة واحدة لكل المحدد.
+  if (articleAction === "hard_delete") {
+    const trashIds = allowedRows.filter((row) => row.status === "trash").map((row) => row.id);
+    if (trashIds.length === 0) {
+      return NextResponse.json({ error: "يمكن الحذف النهائي من السلة فقط" }, { status: 400 });
+    }
+
+    const { error: mediaError } = await admin.from("article_media").delete().in("article_id", trashIds);
+    if (mediaError) return NextResponse.json({ error: mediaError.message }, { status: 400 });
+
+    const { error: deleteError, count: deleted } = await admin
+      .from("articles")
+      .delete({ count: "exact" })
+      .in("id", trashIds);
+    if (deleteError) return NextResponse.json({ error: deleteError.message }, { status: 400 });
+
+    await logAudit({
+      actor: { id: staff.user.id },
+      action: "article.bulk.hard_delete",
+      targetTable: "articles",
+      targetId: trashIds.join(",").slice(0, 200),
+      oldData: { ids: trashIds.length, status: "trash" },
+      newData: { deleted: deleted ?? trashIds.length },
+      request,
+    });
+
+    return NextResponse.json({
+      ok: true,
+      affected: deleted ?? trashIds.length,
+      skipped: ids.length - trashIds.length,
     });
   }
 
