@@ -52,6 +52,8 @@ function crumbsFor(pathname: string): { trail: Crumb[]; back: string } {
     trail.push({ label: "إضافة / تعديل موظف" });
   } else if (root === "settings" && second === "appearance") {
     trail.push({ label: "المظهر والألوان" });
+  } else if (root === "settings" && second === "nabd") {
+    trail.push({ label: "إدارة نبض اليوم" });
   }
 
   // الرجوع للصفحة الأب — لو احنا في الجذر نرجع للوحة التحكم.

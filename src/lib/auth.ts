@@ -32,6 +32,7 @@ const PERMISSION_SLUGS = [
   "settings.manage",
   "settings.site",
   "settings.appearance",
+  "settings.nabd",
   "settings.maintenance",
   "ads.manage",
 ] as const;

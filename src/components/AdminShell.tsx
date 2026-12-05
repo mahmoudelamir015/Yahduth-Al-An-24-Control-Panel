@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { LayoutDashboard, Users, UserCircle, Settings, Palette, LogOut, FileText, Mail, Newspaper, Loader2, Menu, X, Tags, Archive, Trash2, MessageSquare, Image as ImageIcon, ScrollText, Megaphone } from "lucide-react";
+import { Activity, LayoutDashboard, Users, UserCircle, Settings, Palette, LogOut, FileText, Mail, Newspaper, Loader2, Menu, X, Tags, Archive, Trash2, MessageSquare, Image as ImageIcon, ScrollText, Megaphone } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { useAutoRefresh } from "@/components/use-auto-refresh";
@@ -95,6 +95,7 @@ export function AdminShell({ fullName, avatarUrl, roleName, permissions, panelLo
     { href: "/settings", label: "الإعدادات", icon: Settings, show: permissions["settings.manage"] || permissions["settings.site"] || permissions["settings.maintenance"] || permissions["settings.appearance"], countKey: null },
     { href: "/editorial-board", label: "هيئة التحرير", icon: Users, show: permissions["settings.manage"] || permissions["manage_editorial_board"] || roleName === "مدير عام" || roleName === "Super Admin", countKey: null },
     { href: "/settings/appearance", label: "المظهر والألوان", icon: Palette, show: permissions["settings.manage"] || permissions["settings.appearance"], countKey: null },
+    { href: "/settings/nabd", label: "إدارة نبض اليوم", icon: Activity, show: Boolean(permissions["settings.nabd"] || permissions["settings.manage"]), countKey: null },
   ];
 
   /**

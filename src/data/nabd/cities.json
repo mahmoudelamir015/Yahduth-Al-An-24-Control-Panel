@@ -1,0 +1,433 @@
+{
+  "v": 1,
+  "timezone": "Africa/Cairo",
+  "defaultCity": "cairo",
+  "governorates": [
+    {
+      "id": "cairo",
+      "name": "القاهرة",
+      "cities": [
+        {
+          "slug": "cairo",
+          "name": "القاهرة",
+          "lat": 30.0444,
+          "lon": 31.2357
+        }
+      ]
+    },
+    {
+      "id": "giza",
+      "name": "الجيزة",
+      "cities": [
+        {
+          "slug": "giza",
+          "name": "الجيزة",
+          "lat": 30.0131,
+          "lon": 31.2089
+        },
+        {
+          "slug": "october",
+          "name": "السادس من أكتوبر",
+          "lat": 29.9285,
+          "lon": 30.9188
+        }
+      ]
+    },
+    {
+      "id": "alexandria",
+      "name": "الإسكندرية",
+      "cities": [
+        {
+          "slug": "alexandria",
+          "name": "الإسكندرية",
+          "lat": 31.2001,
+          "lon": 29.9187
+        }
+      ]
+    },
+    {
+      "id": "qalyubia",
+      "name": "القليوبية",
+      "cities": [
+        {
+          "slug": "banha",
+          "name": "بنها",
+          "lat": 30.4667,
+          "lon": 31.1833
+        },
+        {
+          "slug": "shubra",
+          "name": "شبرا الخيمة",
+          "lat": 30.1286,
+          "lon": 31.2422
+        }
+      ]
+    },
+    {
+      "id": "sharqia",
+      "name": "الشرقية",
+      "cities": [
+        {
+          "slug": "zagazig",
+          "name": "الزقازيق",
+          "lat": 30.5877,
+          "lon": 31.502
+        }
+      ]
+    },
+    {
+      "id": "dakahlia",
+      "name": "الدقهلية",
+      "cities": [
+        {
+          "slug": "mansoura",
+          "name": "المنصورة",
+          "lat": 31.0409,
+          "lon": 31.3785
+        },
+        {
+          "slug": "mit-ghamr",
+          "name": "ميت غمر",
+          "lat": 30.7167,
+          "lon": 31.25
+        }
+      ]
+    },
+    {
+      "id": "damietta",
+      "name": "دمياط",
+      "cities": [
+        {
+          "slug": "damietta",
+          "name": "دمياط",
+          "lat": 31.4165,
+          "lon": 31.8133
+        }
+      ]
+    },
+    {
+      "id": "kafr-elsheikh",
+      "name": "كفر الشيخ",
+      "cities": [
+        {
+          "slug": "kafr-elsheikh",
+          "name": "كفر الشيخ",
+          "lat": 31.1107,
+          "lon": 30.9388
+        }
+      ]
+    },
+    {
+      "id": "gharbia",
+      "name": "الغربية",
+      "cities": [
+        {
+          "slug": "tanta",
+          "name": "طنطا",
+          "lat": 30.7885,
+          "lon": 31.0019
+        },
+        {
+          "slug": "mahalla",
+          "name": "المحلة الكبرى",
+          "lat": 30.9706,
+          "lon": 31.1667
+        }
+      ]
+    },
+    {
+      "id": "menoufia",
+      "name": "المنوفية",
+      "cities": [
+        {
+          "slug": "shebin",
+          "name": "شبين الكوم",
+          "lat": 30.5586,
+          "lon": 31.01
+        }
+      ]
+    },
+    {
+      "id": "beheira",
+      "name": "البحيرة",
+      "cities": [
+        {
+          "slug": "damanhour",
+          "name": "دمنهور",
+          "lat": 31.0341,
+          "lon": 30.4682
+        }
+      ]
+    },
+    {
+      "id": "ismailia",
+      "name": "الإسماعيلية",
+      "cities": [
+        {
+          "slug": "ismailia",
+          "name": "الإسماعيلية",
+          "lat": 30.5965,
+          "lon": 32.2715
+        }
+      ]
+    },
+    {
+      "id": "portsaid",
+      "name": "بورسعيد",
+      "cities": [
+        {
+          "slug": "portsaid",
+          "name": "بورسعيد",
+          "lat": 31.2653,
+          "lon": 32.3019
+        }
+      ]
+    },
+    {
+      "id": "suez",
+      "name": "السويس",
+      "cities": [
+        {
+          "slug": "suez",
+          "name": "السويس",
+          "lat": 29.9668,
+          "lon": 32.5498
+        }
+      ]
+    },
+    {
+      "id": "north-sinai",
+      "name": "شمال سيناء",
+      "cities": [
+        {
+          "slug": "arish",
+          "name": "العريش",
+          "lat": 31.1316,
+          "lon": 33.7984
+        }
+      ]
+    },
+    {
+      "id": "south-sinai",
+      "name": "جنوب سيناء",
+      "cities": [
+        {
+          "slug": "el-tor",
+          "name": "الطور",
+          "lat": 28.241,
+          "lon": 33.6222
+        },
+        {
+          "slug": "sharm",
+          "name": "شرم الشيخ",
+          "lat": 27.9158,
+          "lon": 34.33
+        },
+        {
+          "slug": "dahab",
+          "name": "دهب",
+          "lat": 28.5091,
+          "lon": 34.5136
+        }
+      ]
+    },
+    {
+      "id": "fayoum",
+      "name": "الفيوم",
+      "cities": [
+        {
+          "slug": "fayoum",
+          "name": "الفيوم",
+          "lat": 29.3084,
+          "lon": 30.8428
+        }
+      ]
+    },
+    {
+      "id": "benisuef",
+      "name": "بني سويف",
+      "cities": [
+        {
+          "slug": "benisuef",
+          "name": "بني سويف",
+          "lat": 29.0661,
+          "lon": 31.0994
+        }
+      ]
+    },
+    {
+      "id": "minya",
+      "name": "المنيا",
+      "cities": [
+        {
+          "slug": "minya",
+          "name": "المنيا",
+          "lat": 28.1099,
+          "lon": 30.7503
+        },
+        {
+          "slug": "mallawi",
+          "name": "ملوي",
+          "lat": 27.7311,
+          "lon": 30.841
+        }
+      ]
+    },
+    {
+      "id": "assiut",
+      "name": "أسيوط",
+      "cities": [
+        {
+          "slug": "assiut",
+          "name": "أسيوط",
+          "lat": 27.1809,
+          "lon": 31.1837
+        }
+      ]
+    },
+    {
+      "id": "sohag",
+      "name": "سوهاج",
+      "cities": [
+        {
+          "slug": "sohag",
+          "name": "سوهاج",
+          "lat": 26.5591,
+          "lon": 31.6957
+        },
+        {
+          "slug": "tahta",
+          "name": "طهطا",
+          "lat": 26.7697,
+          "lon": 31.4993
+        }
+      ]
+    },
+    {
+      "id": "qena",
+      "name": "قنا",
+      "cities": [
+        {
+          "slug": "qena",
+          "name": "قنا",
+          "lat": 26.1551,
+          "lon": 32.716
+        },
+        {
+          "slug": "nag-hammadi",
+          "name": "نجع حمادي",
+          "lat": 26.0495,
+          "lon": 32.2414
+        }
+      ]
+    },
+    {
+      "id": "luxor",
+      "name": "الأقصر",
+      "cities": [
+        {
+          "slug": "luxor",
+          "name": "الأقصر",
+          "lat": 25.6872,
+          "lon": 32.6396
+        },
+        {
+          "slug": "esna",
+          "name": "إسنا",
+          "lat": 25.2933,
+          "lon": 32.5544
+        }
+      ]
+    },
+    {
+      "id": "aswan",
+      "name": "أسوان",
+      "cities": [
+        {
+          "slug": "aswan",
+          "name": "أسوان",
+          "lat": 24.0889,
+          "lon": 32.8998
+        },
+        {
+          "slug": "kom-ombo",
+          "name": "كوم أمبو",
+          "lat": 24.4797,
+          "lon": 32.9456
+        },
+        {
+          "slug": "edfu",
+          "name": "إدفو",
+          "lat": 24.9781,
+          "lon": 32.8747
+        },
+        {
+          "slug": "abu-simbel",
+          "name": "أبو سمبل",
+          "lat": 22.3372,
+          "lon": 31.6258
+        }
+      ]
+    },
+    {
+      "id": "red-sea",
+      "name": "البحر الأحمر",
+      "cities": [
+        {
+          "slug": "hurghada",
+          "name": "الغردقة",
+          "lat": 27.2579,
+          "lon": 33.8116
+        },
+        {
+          "slug": "safaga",
+          "name": "سفاجا",
+          "lat": 26.749,
+          "lon": 33.935
+        },
+        {
+          "slug": "marsa-alam",
+          "name": "مرسى علم",
+          "lat": 25.067,
+          "lon": 34.899
+        }
+      ]
+    },
+    {
+      "id": "new-valley",
+      "name": "الوادي الجديد",
+      "cities": [
+        {
+          "slug": "kharga",
+          "name": "الخارجة",
+          "lat": 25.4514,
+          "lon": 30.5464
+        },
+        {
+          "slug": "dakhla",
+          "name": "الداخلة",
+          "lat": 25.5086,
+          "lon": 28.981
+        }
+      ]
+    },
+    {
+      "id": "matrouh",
+      "name": "مطروح",
+      "cities": [
+        {
+          "slug": "matrouh",
+          "name": "مرسى مطروح",
+          "lat": 31.3543,
+          "lon": 27.2373
+        },
+        {
+          "slug": "siwa",
+          "name": "سيوة",
+          "lat": 29.2032,
+          "lon": 25.5196
+        }
+      ]
+    }
+  ]
+}

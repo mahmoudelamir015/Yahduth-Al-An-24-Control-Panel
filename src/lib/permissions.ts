@@ -62,6 +62,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
       { slug: "settings.manage", label: "إعدادات الموقع" },
       { slug: "settings.site", label: "إعدادات الموقع العامة" },
       { slug: "settings.appearance", label: "إعدادات المظهر والألوان" },
+      { slug: "settings.nabd", label: "إدارة نبض اليوم" },
       { slug: "settings.maintenance", label: "تفعيل وضع الصيانة" },
       { slug: "audit.view", label: "سجل التدقيق والمشاهدات" },
     ],

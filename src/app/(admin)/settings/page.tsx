@@ -13,7 +13,8 @@ export default async function SettingsPage() {
   const canEditSite = Boolean(staff.permissions["settings.manage"] || staff.permissions["settings.site"] || staff.isSuperAdmin);
   const canEditMaintenance = Boolean(staff.permissions["settings.manage"] || staff.permissions["settings.maintenance"] || staff.isSuperAdmin);
   const canEditAppearance = Boolean(staff.permissions["settings.manage"] || staff.permissions["settings.appearance"] || staff.isSuperAdmin);
-  if (!canEditSite && !canEditMaintenance && !canEditAppearance) redirect("/dashboard");
+  const canEditNabd = Boolean(staff.permissions["settings.manage"] || staff.permissions["settings.nabd"] || staff.isSuperAdmin);
+  if (!canEditSite && !canEditMaintenance && !canEditAppearance && !canEditNabd) redirect("/dashboard");
 
   const admin = supabaseAdmin();
   // أعمدة الصيانة بتيجي من migration 0019. لو لسه متطبقتش على البيئة، الـ select
@@ -64,6 +65,11 @@ export default async function SettingsPage() {
 
       {canEditAppearance && <Link href="/settings/appearance" className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-5 transition-colors hover:border-red-200 hover:bg-red-50">
         <span><span className="block font-bold text-slate-900">المظهر والألوان</span><span className="mt-1 block text-sm text-slate-500">ألوان الهيدر والأزرار وشريط العاجل، وإظهار بطاقات الكتّاب.</span></span>
+        <span className="font-bold text-red-700">فتح</span>
+      </Link>}
+
+      {canEditNabd && <Link href="/settings/nabd" className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-5 transition-colors hover:border-red-200 hover:bg-red-50">
+        <span><span className="block font-bold text-slate-900">إدارة نبض اليوم</span><span className="mt-1 block text-sm text-slate-500">تشغيل وإيقاف شريط نبض اليوم، قسم المواقيت، زر تغيير المدينة، والمدينة الافتراضية.</span></span>
         <span className="font-bold text-red-700">فتح</span>
       </Link>}
 
