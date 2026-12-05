@@ -298,6 +298,46 @@ textarea.field {
   white-space: nowrap;
 }
 
+/* ---------- حركة دخول خفيفة (fade + إزاحة صغيرة) للكروت وصفوف الجداول ---------- */
+@keyframes panel-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.admin-shell main .glass,
+.admin-shell main :is(article, form, section, div)[class*="rounded"][class*="border"][class*="bg-white"],
+.admin-shell main .glass-table tbody tr {
+  animation: panel-enter 180ms ease-out backwards;
+}
+/* الكارت اللي جوه كارت تاني ما يتحركش مرة تانية */
+.admin-shell main .glass .glass,
+.admin-shell main .glass :is(article, form, section, div)[class*="rounded"][class*="border"][class*="bg-white"],
+.admin-shell main :is(article, form, section, div)[class*="rounded"][class*="border"][class*="bg-white"] :is(article, form, section, div)[class*="rounded"][class*="border"][class*="bg-white"] {
+  animation: none;
+}
+/* صفوف الجدول بتدخل ورا بعض بفروق صغيرة (أول 10 صفوف بس) */
+.admin-shell main .glass-table tbody tr:nth-child(2) { animation-delay: 15ms; }
+.admin-shell main .glass-table tbody tr:nth-child(3) { animation-delay: 30ms; }
+.admin-shell main .glass-table tbody tr:nth-child(4) { animation-delay: 45ms; }
+.admin-shell main .glass-table tbody tr:nth-child(5) { animation-delay: 60ms; }
+.admin-shell main .glass-table tbody tr:nth-child(6) { animation-delay: 75ms; }
+.admin-shell main .glass-table tbody tr:nth-child(7) { animation-delay: 90ms; }
+.admin-shell main .glass-table tbody tr:nth-child(8) { animation-delay: 105ms; }
+.admin-shell main .glass-table tbody tr:nth-child(9) { animation-delay: 120ms; }
+.admin-shell main .glass-table tbody tr:nth-child(n+10) { animation-delay: 135ms; }
+
+/* احترام تفضيل تقليل الحركة */
+@media (prefers-reduced-motion: reduce) {
+  .admin-shell main * {
+    animation: none !important;
+  }
+}
+
 /* احترام تفضيل تقليل الحركة */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
